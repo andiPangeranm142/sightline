@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T09:27:05Z",
+  "generated_at": "2026-12-06T12:57:17Z",
   "series_count": 857,
   "games_count": 2168,
   "rounds_count": 43032,
@@ -5778,10 +5778,51 @@
     "2972931",
     "2972936"
   ],
+  "casts": {
+    "seen": 1409503,
+    "with_position": 1409503,
+    "without_position": 0,
+    "no_map_context": 0,
+    "without_position_by_ability": {}
+  },
+  "excluded_from_ability_rates": {
+    "unknown_agent": 0,
+    "unknown_side": 0,
+    "total": 0
+  },
+  "round_time_buckets": {
+    "method": "live seriesState game clock when usable (countdown from 100, 30 in buy phase, 45 after plant); envelope occurredAt relative to the round-proper start as fallback",
+    "clock_used": 1343935,
+    "fallback_occurredAt": 65568,
+    "clock_unusable_zero": 50635,
+    "clock_unusable_missing": 0,
+    "clock_unusable_invalid": 0,
+    "clock_unusable_phase_unknown": 14933,
+    "rounds_with_freezetime_end": 33825,
+    "rounds_total": 43032
+  },
+  "operator_evidence": {
+    "rounds_from_inventory": 11577,
+    "rounds_from_damage_only": 2544,
+    "rounds_from_kill_only": 1,
+    "operator_damage_events": 9412
+  },
+  "input_integrity": {
+    "series_failed": [],
+    "failures": {},
+    "series_missing_supplement": [
+      "2855902"
+    ],
+    "envelope_sequence_gaps": 2,
+    "envelopes_checked": 3356168,
+    "invalid_coord_points": 0,
+    "supplement_invalid_records": 0,
+    "supplement_gap_exceeded": 514
+  },
   "heatmap_sampling": {
     "points_total": 1409503,
-    "points_kept": 18991,
-    "method": "reservoir sampling per map (cap 3000/map, seed 42); systematic stride downsampling applied only if the 8 MB total budget would otherwise be exceeded",
+    "points_kept": 18990,
+    "method": "reservoir sampling per map (cap 3000/map, seed 42); deterministic random subsampling (seed 42) applied only if the 8 MB total budget would otherwise be exceeded",
     "per_map_cap": 3000
   },
   "landing_zones_note": "landing-zones.json contains ballistic-projection ESTIMATES, not measured landing positions — see pipeline/README.md",

@@ -4,7 +4,60 @@ import unittest
 from unittest.mock import patch
 
 from pipeline.aggregate import Aggregator, SeriesProcessor
-from pipeline.landing import is_throwable, project_landing
+from pipeline.landing import confidence_for, is_throwable, project_landing
+
+
+def _record(weight=None, quality="ok", before_ms=-500, after_ms=500):
+    """Supplement record with an interpolated weight and frame offsets."""
+    rec: dict = {"quality": quality}
+    if weight is not None:
+        rec["interpolated"] = {"weight": weight}
+    if before_ms is not None:
+        rec["frame_before"] = {"offset_ms": before_ms}
+    if after_ms is not None:
+        rec["frame_after"] = {"offset_ms": after_ms}
+    return rec
+
+
+class ConfidenceTests(unittest.TestCase):
+    """Item 1: confidence scores distance to the nearest frame, not the
+    interpolation position — weights 0.04 and 0.96 must score alike."""
+
+    def test_symmetric_distance_to_nearest_frame(self) -> None:
+        self.assertEqual(confidence_for(_record(0.04)),
+                         confidence_for(_record(0.96)))
+
+    def test_on_frame_beats_midway(self) -> None:
+        self.assertGreater(confidence_for(_record(0.0)),
+                           confidence_for(_record(0.5)))
+        self.assertGreater(confidence_for(_record(1.0)),
+                           confidence_for(_record(0.5)))
+
+    def test_long_gap_penalised(self) -> None:
+        short = confidence_for(_record(0.1, before_ms=-500, after_ms=500))
+        long = confidence_for(_record(0.1, before_ms=-10000,
+                                      after_ms=10000))
+        self.assertGreater(short, long)
+
+    def test_quality_and_frame_after_bonuses(self) -> None:
+        base = confidence_for(_record(0.5, quality="gap_exceeded",
+                                      after_ms=None))
+        self.assertEqual(base, 0.35)
+        with_quality = confidence_for(_record(0.5, quality="ok",
+                                              after_ms=None))
+        self.assertEqual(with_quality, 0.45)
+        with_after = confidence_for(_record(0.5, quality="ok"))
+        self.assertEqual(with_after, 0.50)
+
+    def test_missing_weight_gets_no_interpolation_term(self) -> None:
+        self.assertEqual(confidence_for(_record(None)), 0.50)
+
+    def test_nonfinite_weight_ignored(self) -> None:
+        self.assertEqual(confidence_for(_record(float("nan"))), 0.50)
+
+    def test_capped_at_075(self) -> None:
+        self.assertLessEqual(confidence_for(_record(0.0)), 0.75)
+        self.assertEqual(confidence_for(_record(0.0)), 0.75)
 
 
 class LandingTests(unittest.TestCase):

@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", init);
 
 async function init() {
   showLoading(true);
+  announceStatus("Loading scouting aggregates…");
   try {
     const { datasets, sources, errors } = await loadAllData();
     state.datasets = datasets;
@@ -88,11 +89,24 @@ async function init() {
     renderAll();
     showLoading(false);
     renderSourceBadge();
+    announceStatus(`Scouting data loaded: ${fmtNum(datasets.meta.series_count)} series, `
+      + `${fmtNum(datasets.meta.games_count)} games, ${fmtNum(datasets.meta.rounds_count)} rounds.`);
   } catch (e) {
     $("#loading-state").hidden = true;
     $("#app-main").hidden = true;
     renderFatalError(e.message);
+    announceStatus("Error: scouting data could not be loaded. " + e.message, true);
   }
+}
+
+/**
+ * Announce a status change to screen readers. Loading/loaded updates go
+ * to the polite region; errors go to the assertive region so they are
+ * read out immediately.
+ */
+function announceStatus(message, assertive) {
+  const el = $(assertive ? "#error-live" : "#status-live");
+  if (el) el.textContent = message;
 }
 
 /**
@@ -136,6 +150,9 @@ function renderDataErrors(errors) {
   el.innerHTML = "<strong>Some data failed to load:</strong> "
     + errors.map((e) => esc(e.file) + ".json").join(", ")
     + " — affected panels show an empty state.";
+  announceStatus("Warning: some data failed to load ("
+    + errors.map((e) => e.file + ".json").join(", ")
+    + "). Affected panels show an empty state.");
 }
 
 function renderSourceBadge() {
@@ -380,14 +397,20 @@ function renderHeatmap() {
   if (state.showLanding) {
     const MAX_LABELS = 4;
     const HALF_W = 88, TOP = 22, BOTTOM = 20; // label box around est point
+    // On-map labels are centre-anchored text: clamp the label x so the
+    // text never runs past the map edge (e.g. an ESTIMATE label at
+    // est_x ~936 on Haven was clipped by the SVG viewport).
+    const LABEL_HALF_W = 78; // approx. half the rendered "ESTIMATE 100%"
+    const clampLabelX = (x) => Math.min(1000 - LABEL_HALF_W, Math.max(LABEL_HALF_W, x));
     const placed = [];
     const labeled = new Set();
     const byConfidence = zones.slice().sort((a, b) => b.confidence - a.confidence);
     for (const z of byConfidence) {
       if (labeled.size >= MAX_LABELS) break;
       const labelY = Math.max(22, z.est_y - 42);
+      const labelX = clampLabelX(z.est_x);
       const box = {
-        x0: z.est_x - HALF_W, x1: z.est_x + HALF_W,
+        x0: labelX - HALF_W, x1: labelX + HALF_W,
         y0: labelY - TOP, y1: z.est_y + BOTTOM,
       };
       const collides = placed.some((p) =>
@@ -396,13 +419,14 @@ function renderHeatmap() {
     }
     for (const z of zones) {
       const labelY = Math.max(22, z.est_y - 42);
+      const labelX = clampLabelX(z.est_x);
       markup += `<g class="lz"><title>${esc(z.ability)} — ESTIMATE ${pct(z.confidence)} (estimate, not a measured position)</title>`;
       markup += `<line x1="${z.cast_x}" y1="${z.cast_y}" x2="${z.est_x}" y2="${z.est_y}" class="lz-line" />`;
       markup += `<circle cx="${z.cast_x}" cy="${z.cast_y}" r="7" class="lz-cast" />`;
       markup += `<circle cx="${z.est_x}" cy="${z.est_y}" r="34" class="lz-zone" />`;
       if (labeled.has(z)) {
-        markup += `<text x="${z.est_x}" y="${labelY}" class="lz-label" text-anchor="middle">ESTIMATE ${pct(z.confidence)}</text>`;
-        markup += `<text x="${z.est_x}" y="${z.est_y + 4}" class="lz-label-sub" text-anchor="middle">${esc(z.ability)}</text>`;
+        markup += `<text x="${labelX}" y="${labelY}" class="lz-label" text-anchor="middle">ESTIMATE ${pct(z.confidence)}</text>`;
+        markup += `<text x="${labelX}" y="${z.est_y + 4}" class="lz-label-sub" text-anchor="middle">${esc(z.ability)}</text>`;
       }
       markup += `</g>`;
     }
@@ -419,6 +443,68 @@ function renderHeatmap() {
 
   // Top-ability breakdown (evidence table)
   renderTopAbilities(points);
+
+  // Text alternative for the map (screen readers + no-graphics reading)
+  renderMapTextAlternative(points, zones);
+}
+
+/**
+ * Text alternative for the heatmap and landing zones: the top heat cells
+ * (grid centre + cast count + share) and the top landing zones (ability,
+ * ESTIMATE confidence as text, cast → estimated-landing coordinates).
+ * Rebuilt on every heatmap render, so it always matches the active
+ * filters. Coordinates are the 0–1000 map grid.
+ */
+function renderMapTextAlternative(points, zones) {
+  const el = $("#map-text-alt");
+  if (!el) return;
+  const total = points.length;
+  const team = esc(teamName(state.teamId));
+  const map = esc(state.map);
+  let html = `<p class="text-alt-summary"><strong>n = ${fmtNum(total)}</strong> cast points shown `
+    + `for ${team} on ${map} (active filters)`;
+  if (state.showLanding) {
+    html += ` · <strong>${fmtNum(zones.length)}</strong> landing zones estimated.`;
+  } else {
+    html += ` · landing zones hidden (toggle off).`;
+  }
+  html += `</p>`;
+
+  if (!total && !zones.length) {
+    html += `<p class="muted">No cast points or landing zones for these filters — `
+      + `loosen the filters or pick another map/team.</p>`;
+    el.innerHTML = html;
+    return;
+  }
+
+  if (total) {
+    const bins = binPoints(points, 50).sort((a, b) => b.n - a.n).slice(0, 5);
+    html += `<table class="text-alt-table"><caption>Top heat areas (active filters)</caption>`
+      + `<thead><tr><th scope="col">Area (map grid centre)</th>`
+      + `<th scope="col">Cast points</th><th scope="col">Share</th></tr></thead><tbody>`
+      + bins.map((b) =>
+        `<tr><td>(${Math.round(b.cx)}, ${Math.round(b.cy)})</td>`
+        + `<td>${fmtNum(b.n)}</td><td>${pct(b.n / total)}</td></tr>`).join("")
+      + `</tbody></table>`;
+  }
+
+  if (zones.length) {
+    const topZones = zones.slice().sort((a, b) => b.confidence - a.confidence).slice(0, 5);
+    html += `<table class="text-alt-table"><caption>Top landing zones (estimates, not measured positions)</caption>`
+      + `<thead><tr><th scope="col">Ability</th><th scope="col">Confidence</th>`
+      + `<th scope="col">Cast point → estimated landing</th></tr></thead><tbody>`
+      + topZones.map((z) =>
+        `<tr><td>${esc(z.ability)}</td><td>ESTIMATE ${pct(z.confidence)}</td>`
+        + `<td>(${Math.round(z.cast_x)}, ${Math.round(z.cast_y)}) → (${Math.round(z.est_x)}, ${Math.round(z.est_y)})</td></tr>`).join("")
+      + `</tbody></table>`;
+    if (zones.length > 5) {
+      html += `<p class="muted small">Showing the top 5 of ${fmtNum(zones.length)} estimated zones for ${team} on ${map}.</p>`;
+    }
+  } else if (state.showLanding) {
+    html += `<p class="muted">No landing zones estimated for ${team} on ${map}.</p>`;
+  }
+
+  el.innerHTML = html;
 }
 
 function renderTopAbilities(points) {
@@ -515,8 +601,17 @@ function renderOperator() {
       markup += `<line x1="${s.x}" y1="${s.y}" x2="${s.dx}" y2="${s.dy}" class="op-spread-line" />`;
       markup += `<circle cx="${s.x}" cy="${s.y}" r="4" class="op-true-dot" />`;
     }
-    markup += `<g class="op-setup op-setup--${s.side}">`
-      + `<circle cx="${s.dx}" cy="${s.dy}" r="16" />`
+    // Markers differ by SHAPE as well as colour, so side is readable
+    // without colour: defense = circle, attack = diamond. The
+    // data-marker-shape attribute (and <title>) carry the same
+    // information as text for assistive tech and tests.
+    const shape = s.side === "attack" ? "diamond" : "circle";
+    const glyph = shape === "diamond"
+      ? `<polygon points="${s.dx},${s.dy - 18} ${s.dx + 18},${s.dy} ${s.dx},${s.dy + 18} ${s.dx - 18},${s.dy}" />`
+      : `<circle cx="${s.dx}" cy="${s.dy}" r="16" />`;
+    markup += `<g class="op-setup op-setup--${s.side}" data-marker-shape="${shape}">`
+      + `<title>Operator setup — ${s.side} side</title>`
+      + glyph
       + `<text x="${s.dx}" y="${s.dy + 4}" text-anchor="middle">OP</text></g>`;
   }
   $("#operator-svg").innerHTML = markup;

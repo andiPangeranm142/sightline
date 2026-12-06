@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 from datetime import datetime, timezone
 from typing import Any, Iterator
@@ -42,27 +43,140 @@ def data_dir() -> str:
 # ---------------------------------------------------------------------------
 
 
+class InputIntegrityError(ValueError):
+    """Raised when a raw input file is truncated, corrupt, or malformed.
+
+    Carries the file path and the problem so the pipeline can fail
+    explicitly (non-zero exit) instead of silently producing partial
+    aggregates.
+    """
+
+
+def _reject_non_json_constant(value: str) -> Any:
+    """``json.loads`` parse_constant: NaN / Infinity are not valid data."""
+    raise InputIntegrityError(
+        f"non-finite JSON number {value!r} (NaN/Infinity are rejected)")
+
+
 def stream_jsonl_zst(path: str) -> Iterator[dict[str, Any]]:
     """Yield JSON objects from a `.jsonl.zst` file via streaming decompression.
 
-    The file is never fully decompressed to disk or memory; records are
-    parsed line-by-line from a 1 MiB read buffer.
+    The file is never fully decompressed to disk or memory; compressed
+    data is fed to a ``decompressobj`` in small chunks and records are
+    parsed line-by-line.
+
+    Input-integrity checks (Junie review findings #14, #15) — any failure
+    raises ``InputIntegrityError`` naming the file and the problem:
+
+    * **Truncated zstd frame**: the stream must end exactly at a frame
+      boundary (``decompressobj.eof``). A file cut mid-frame — even at a
+      record boundary, where the surviving records still parse — is
+      rejected.
+    * **Truncated final record**: a final line that does not parse as a
+      complete JSON object means the file was cut short. (A final record
+      WITHOUT a trailing newline is accepted when it parses: GRID omits
+      the trailing newline on the last record of some series — verified
+      on real files with complete frames and complete final JSON.)
+    * **Malformed JSON**: parse errors name the file and line number.
+    * **NaN / Infinity**: rejected via ``parse_constant`` (Python's
+      ``json`` accepts them by default; they silently become 0.0 in
+      coordinate math downstream).
+    * **Non-object records**: every line must decode to a JSON object.
     """
     dctx = zstandard.ZstdDecompressor()
+    dobj = dctx.decompressobj()
+    buf = b""
+    line_no = 0
+    frames_seen = 0
+    saw_any_byte = False
     with open(path, "rb") as fh:
-        with dctx.stream_reader(fh) as reader:
-            buf = b""
+        while True:
+            chunk = fh.read(1 << 15)  # small compressed chunks: a 1 MiB
+            # chunk can decompress to ~100+ MiB at GRID ratios; 32 KiB
+            # keeps the decompressed buffer to a few MiB.
+            if not chunk:
+                break
+            saw_any_byte = True
+            data = chunk
             while True:
-                chunk = reader.read(1 << 20)
-                if not chunk:
-                    break
-                buf += chunk
+                try:
+                    out = dobj.decompress(data)
+                except zstandard.ZstdError as exc:
+                    raise InputIntegrityError(
+                        f"{path}: corrupt zstd frame near line "
+                        f"{line_no + 1}: {exc}") from exc
+                buf += out
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
+                    line_no += 1
                     if line.strip():
-                        yield json.loads(line)
-            if buf.strip():
-                yield json.loads(buf)
+                        yield _parse_line(path, line, line_no)
+                if dobj.eof:
+                    frames_seen += 1
+                    data = dobj.unused_data
+                    if not data:
+                        break
+                    dobj = dctx.decompressobj()
+                    continue
+                break
+    if not saw_any_byte or frames_seen == 0 or not dobj.eof:
+        raise InputIntegrityError(
+            f"{path}: truncated zstd frame (stream ends mid-frame after "
+            f"{line_no} complete lines; {frames_seen} frame(s) completed)")
+    if buf.strip():
+        # A final record without a trailing newline is accepted when it
+        # parses as a complete JSON object (GRID omits the trailing
+        # newline on the last record of some series). Only an
+        # unparseable final record means the file was cut short.
+        line_no += 1
+        try:
+            yield _parse_line(path, buf, line_no)
+        except InputIntegrityError as exc:
+            raise InputIntegrityError(
+                f"{path}: truncated final record (line {line_no} is not "
+                f"complete JSON)") from exc
+
+
+def _parse_line(path: str, line: bytes, line_no: int) -> dict[str, Any]:
+    """Parse one JSONL line; failures name the file and line number."""
+    try:
+        obj = json.loads(line, parse_constant=_reject_non_json_constant)
+    except InputIntegrityError as exc:
+        raise InputIntegrityError(f"{path} line {line_no}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise InputIntegrityError(
+            f"{path} line {line_no}: malformed JSON: {exc}") from exc
+    if not isinstance(obj, dict):
+        raise InputIntegrityError(
+            f"{path} line {line_no}: expected a JSON object, got "
+            f"{type(obj).__name__}")
+    return obj
+
+
+def bounds_valid(bounds: Any) -> bool:
+    """True when map bounds are finite numbers with max > min on both axes.
+
+    Degenerate, reversed, missing, null, or non-finite bounds are invalid
+    — callers must skip the point/record and count it, never store the
+    (500, 500) fallback coordinate ``normalise_xy`` returns for them.
+    """
+    try:
+        min_x = bounds["min"]["x"]
+        max_x = bounds["max"]["x"]
+        min_y = bounds["min"]["y"]
+        max_y = bounds["max"]["y"]
+    except (TypeError, KeyError):
+        return False
+    if not all(isinstance(v, (int, float)) and math.isfinite(v)
+               for v in (min_x, max_x, min_y, max_y)):
+        return False
+    return max_x > min_x and max_y > min_y
+
+
+def coords_finite(x: Any, y: Any) -> bool:
+    """True when both coordinates are finite numbers (not null/NaN)."""
+    return (isinstance(x, (int, float)) and isinstance(y, (int, float))
+            and math.isfinite(x) and math.isfinite(y))
 
 
 # ---------------------------------------------------------------------------
@@ -159,7 +273,13 @@ def normalise_xy(
     Returns (nx, ny, in_bounds). Values are clamped to [0, 1000]; the
     caller counts ``in_bounds == False`` as a validation signal. Degenerate
     or reversed bounds are invalid even when the fallback coordinate is 500.
+    Callers must check ``bounds_valid(bounds)`` and ``coords_finite(x, y)``
+    BEFORE calling this and skip the point when either fails — this
+    function still returns the (500, 500) fallback for invalid bounds so
+    existing callers keep working, but the fallback must never be stored.
     """
+    if not coords_finite(x, y) or not bounds_valid(bounds):
+        return (500.0, 500.0, False)
     min_x = bounds["min"]["x"]
     max_x = bounds["max"]["x"]
     min_y = bounds["min"]["y"]

@@ -242,6 +242,122 @@ test("old schema keys fall back to observed-ownership wording and old evidence f
   assert.doesNotMatch(scout, /n=10 of/);
 });
 
+test("heatmap text alternative lists heat areas and landing zones and updates with filters", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'team'; state.map = 'Ascent'; state.showLanding = true;
+    state.datasets = {
+      meta: { teams: [{ id: 'team', name: 'Team' }], players: [] },
+      heatmaps: [
+        { map: 'Ascent', team_id: 'team', player_id: 'p1', agent: 'Sova', ability: 'recon-bolt', side: 'attack', round_time_bucket: '0-20s', x: 100, y: 100 },
+        { map: 'Ascent', team_id: 'team', player_id: 'p1', agent: 'Sova', ability: 'recon-bolt', side: 'attack', round_time_bucket: '0-20s', x: 120, y: 110 },
+        { map: 'Ascent', team_id: 'team', player_id: 'p2', agent: 'Sova', ability: 'shock-dart', side: 'defense', round_time_bucket: '20-40s', x: 800, y: 800 },
+      ],
+      'landing-zones': [
+        { map: 'Ascent', team_id: 'team', ability: 'recon-bolt', cast_x: 100, cast_y: 100, est_x: 200, est_y: 200, confidence: 0.71 },
+        { map: 'Ascent', team_id: 'team', ability: 'shock-dart', cast_x: 500, cast_y: 500, est_x: 935, est_y: 250, confidence: 0.62 },
+      ],
+      operators: [], 'anti-strat': [],
+    };
+    renderHeatmap();
+  `, context);
+  const alt = document.querySelector("#map-text-alt").innerHTML;
+  assert.match(alt, /n = 3/);
+  assert.match(alt, /Top heat areas/);
+  assert.match(alt, /\(125, 125\)/); // binned centre of the two p1 points
+  assert.match(alt, /Top landing zones/);
+  assert.match(alt, /recon-bolt/);
+  assert.match(alt, /ESTIMATE 71%/);
+  assert.match(alt, /\(100, 100\) → \(200, 200\)/);
+  assert.match(alt, /ESTIMATE 62%/);
+  // The right-edge zone (est_x 935) must have its on-map label clamped
+  // inside the 0–1000 viewport instead of overflowing it.
+  assert.match(document.querySelector("#heatmap-svg").innerHTML,
+    /<text x="922"[^>]*class="lz-label"[^>]*>ESTIMATE 62%<\/text>/);
+
+  // Narrowing the player filter re-renders the table: the heat areas
+  // follow the filter, while the zones (team + map only) stay put.
+  vm.runInContext(`
+    state.playerId = 'p2';
+    renderHeatmap();
+  `, context);
+  const alt2 = document.querySelector("#map-text-alt").innerHTML;
+  assert.notEqual(alt2, alt);
+  assert.match(alt2, /n = 1/);
+  assert.match(alt2, /\(825, 825\)/);
+  assert.match(alt2, /ESTIMATE 71%/);
+
+  // With landing zones off, the table says so instead of going silent.
+  vm.runInContext(`
+    state.playerId = 'all'; state.showLanding = false;
+    renderHeatmap();
+  `, context);
+  assert.match(document.querySelector("#map-text-alt").innerHTML, /landing zones hidden \(toggle off\)/);
+
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  assert.match(html, /id="map-text-alt"/);
+  assert.match(html, /Map data as text/);
+});
+
+test("live regions announce loading, loaded, and error status", async () => {
+  const { context, document } = setup();
+  const names = ["meta", "heatmaps", "operators", "anti-strat", "self-scout", "landing-zones"];
+  const datasets = Object.fromEntries(names.map((name) => [name,
+    JSON.parse(fs.readFileSync(path.join(docs, "data", name + ".json"), "utf8")),
+  ]));
+  context.loadAllData = async () => ({ datasets, sources: { meta: "real" }, errors: [] });
+  await vm.runInContext("init()", context);
+  const series = Number(datasets.meta.series_count).toLocaleString("en-US");
+  assert.match(document.querySelector("#status-live").textContent,
+    new RegExp(`Scouting data loaded: ${series.replace(/,/g, ",")} series`));
+  assert.equal(document.querySelector("#error-live").textContent, "");
+
+  // Fatal load failure goes to the assertive region.
+  const failed = setup();
+  failed.context.loadAllData = async () => ({ datasets: {}, sources: {}, errors: [] });
+  await vm.runInContext("init()", failed.context);
+  assert.match(failed.document.querySelector("#error-live").textContent,
+    /Error: scouting data could not be loaded\. Core data \(meta \/ heatmaps\) could not be loaded\./);
+  assert.equal(failed.document.querySelector("#error-state").hidden, false);
+
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  assert.match(html, /id="status-live"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="error-live"[^>]*role="alert"[^>]*aria-live="assertive"/);
+});
+
+test("Operator markers differ by shape as well as colour", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'team'; state.map = 'Ascent';
+    state.datasets = {
+      meta: { teams: [{ id: 'team', name: 'Team' }], players: [] },
+      operators: [{ team_id: 'team', player_id: 'p1', player_name: 'Op One',
+        maps: { Ascent: { rounds_with_operator: 10, operator_kills: 5, rounds_played: 40,
+          observed_ownership_by_round: { '1': 0.5 },
+          setup_positions: [
+            { x: 100, y: 100, side: 'defense' },
+            { x: 200, y: 200, side: 'attack' },
+          ] } } }],
+      'anti-strat': [], 'self-scout': [],
+    };
+    renderOperator();
+  `, context);
+  const svg = document.querySelector("#operator-svg").innerHTML;
+  assert.match(svg, /data-marker-shape="circle"/);
+  assert.match(svg, /data-marker-shape="diamond"/);
+  assert.match(svg, /<polygon points="200,182 218,200 200,218 182,200" \/>/);
+  assert.match(svg, /<circle cx="100" cy="100" r="16" \/>/);
+  assert.match(svg, /<title>Operator setup — defense side<\/title>/);
+  assert.match(svg, /<title>Operator setup — attack side<\/title>/);
+
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  assert.match(html, /Defense setups \(circle\)/);
+  assert.match(html, /Attack setups \(diamond\)/);
+  const css = fs.readFileSync(path.join(docs, "css/style.css"), "utf8");
+  assert.match(css, /\.op-setup--attack polygon/);
+  assert.match(css, /\.legend-dot--atk \{[^}]*transform: rotate\(45deg\)/);
+});
+
 test("successful initialization and filter interactions render real aggregates", async () => {
   const { context, document, buckets } = setup();
   const names = ["meta", "heatmaps", "operators", "anti-strat", "self-scout", "landing-zones"];

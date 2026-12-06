@@ -81,6 +81,17 @@ p { margin: 0.4rem 0; }
 .small { font-size: 0.82rem; }
 code { font-family: var(--mono); font-size: 0.85em; }
 
+/* Screen-reader-only: visually hidden but announced (live regions). */
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 /* ---------------- Header (slim sticky bar) ---------------- */
 
 .topbar {
@@ -600,7 +611,9 @@ body.self-scout-mode .filter-panel { border-color: rgba(124, 92, 255, 0.6); }
 .legend-dot--high { background: #ff4d4d; box-shadow: 0 0 8px rgba(255, 77, 77, 0.8); }
 .legend-dot--lz { background: transparent; border: 2px dashed #b78bff; }
 .legend-dot--def { background: #35c4ff; box-shadow: 0 0 8px rgba(53, 196, 255, 0.8); }
-.legend-dot--atk { background: #ff9f2e; box-shadow: 0 0 8px rgba(255, 159, 46, 0.8); }
+/* Attack setups are diamonds on the map (not just orange) — the legend
+   mirrors that shape so the encoding is readable without colour. */
+.legend-dot--atk { background: #ff9f2e; box-shadow: 0 0 8px rgba(255, 159, 46, 0.8); border-radius: 2px; transform: rotate(45deg); }
 
 /* SVG map styling */
 .map-zone { fill: #141f36; stroke: #3a5a8c; stroke-width: 2; }
@@ -702,14 +715,14 @@ body.self-scout-mode .filter-panel { border-color: rgba(124, 92, 255, 0.6); }
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.op-setup circle { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(56, 200, 255, 0.7)); }
-.op-setup--attack circle { filter: drop-shadow(0 0 6px rgba(255, 159, 46, 0.7)); }
+.op-setup circle, .op-setup polygon { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(56, 200, 255, 0.7)); }
+.op-setup--attack circle, .op-setup--attack polygon { filter: drop-shadow(0 0 6px rgba(255, 159, 46, 0.7)); }
 /* Dashed leader from a decluttered marker back to its true position. */
 .op-spread-line { stroke: rgba(255, 255, 255, 0.45); stroke-width: 2; stroke-dasharray: 5 4; }
 .op-true-dot { fill: rgba(255, 255, 255, 0.65); }
 .op-setup text { fill: #fff; font-size: 15px; font-weight: 800; font-family: var(--font); }
-.op-setup--defense circle { fill: rgba(53, 196, 255, 0.85); }
-.op-setup--attack circle { fill: rgba(255, 159, 46, 0.85); }
+.op-setup--defense circle, .op-setup--defense polygon { fill: rgba(53, 196, 255, 0.85); }
+.op-setup--attack circle, .op-setup--attack polygon { fill: rgba(255, 159, 46, 0.85); }
 
 .evidence-line {
   background: linear-gradient(180deg, rgba(56, 200, 255, 0.09), rgba(56, 200, 255, 0.03));
@@ -753,6 +766,37 @@ body.self-scout-mode .filter-panel { border-color: rgba(124, 92, 255, 0.6); }
   box-shadow: 0 0 8px rgba(56, 200, 255, 0.5);
 }
 .stat-n { color: var(--muted); font-size: 0.82rem; white-space: nowrap; font-family: var(--mono); }
+
+/* ---------------- Map text alternative ---------------- */
+
+.text-alt-summary { font-size: 0.9rem; margin: 0.2rem 0 0.7rem; }
+.text-alt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 0 0 1rem;
+}
+.text-alt-table caption {
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text);
+  padding-bottom: 0.35rem;
+}
+.text-alt-table th, .text-alt-table td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.text-alt-table th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.text-alt-table td { font-variant-numeric: tabular-nums; }
+.text-alt-table tbody tr:last-child th, .text-alt-table tbody tr:last-child td { border-bottom: none; }
 
 /* ---------------- Operator profiler ---------------- */
 
@@ -994,6 +1038,8 @@ body.self-scout-mode .freq-badge {
 
 /* ---------------- Print (Scout Card export) ---------------- */
 
+@page { size: A4; margin: 14mm; }
+
 @media print {
   body { background: #fff; color: #000; }
   body::before { display: none; }
@@ -1004,7 +1050,23 @@ body.self-scout-mode .freq-badge {
   .panel::before { display: none; }
   /* Only the scout card section prints */
   .panel:not(.panel--scout) { display: none !important; }
-  .panel-head h2 { display: none; }
-  .scout-card { max-width: none; padding: 0; box-shadow: none; }
+  .panel--scout .panel-head { display: none; }
+  .scout-card { max-width: none; padding: 0; box-shadow: none; page-break-inside: avoid; }
   .scout-card::before { display: none; }
+  /* Browsers strip backgrounds when printing by default: the numbered
+     badges are white text on a gradient, so without a background the
+     numbers vanish. In print they become dark numerals in a dark ring —
+     readable with or without background printing. */
+  .insight-num {
+    background: none !important;
+    color: #101828 !important;
+    border: 2px solid #101828;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* The evidence tag must never force a line past the page edge. */
+  .scout-insights .evidence { white-space: normal; }
+  .scout-insights li { break-inside: avoid; }
+  .scout-card-head, .scout-foot { break-inside: avoid; }
 }

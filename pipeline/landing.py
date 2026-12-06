@@ -11,8 +11,10 @@ Model (simple ballistic projection — an ESTIMATE, never a ground truth):
   units under its launch height (approximating flat ground below the
   caster's eye level). Flights exceeding ``MAX_FLIGHT_S`` are discarded.
 * The result is clamped to the map bounds and reported with a confidence
-  score derived from the supplement record's ``quality`` and its
-  ``interpolated.weight``.
+  score derived from the supplement record's ``quality``, its distance to
+  the nearest bracketing frame (``interpolated.weight`` — symmetric in
+  ``weight`` and ``1 - weight``), and the gap between the bracketing
+  frames. The score is an UNCALIBRATED heuristic, capped at 0.75.
 
 Nominal speeds are modelling assumptions, NOT measured VALORANT constants —
 GRID does not publish per-ability projectile speeds. Confidence is capped
@@ -78,18 +80,55 @@ def is_throwable(ability_id: str) -> bool:
     return ability_id in THROWABLE_ABILITIES
 
 
-def confidence_for(record: dict[str, Any]) -> float:
-    """Confidence 0-0.75 from supplement quality + interpolation weight.
+def _gap_factor(record: dict[str, Any]) -> float:
+    """Interpolation-drift penalty from the bracketing-frame gap.
 
-    Base 0.35 (the model itself is approximate) + up to 0.25 from the
-    interpolation weight + 0.10 for quality "ok" + 0.05 when a frame_after
-    exists (a real post-cast frame anchors the interpolation).
+    The supplement's ``frame_before`` / ``frame_after`` carry
+    ``offset_ms`` (milliseconds from the cast). A short gap means the
+    interpolated position is tightly bracketed; a long gap means the
+    player could have moved far between frames. Full credit for gaps up
+    to 1500 ms (typical GRID frames are ~1000 ms apart), linearly down
+    to 0.5 at 10000 ms, floored at 0.5. Unknown gap -> 1.0 (no penalty).
+    """
+    fb = record.get("frame_before") or {}
+    fa = record.get("frame_after") or {}
+    before = fb.get("offset_ms")
+    after = fa.get("offset_ms")
+    if not (isinstance(before, (int, float))
+            and isinstance(after, (int, float))):
+        return 1.0
+    gap = float(after) - float(before)
+    if gap <= 1500.0:
+        return 1.0
+    return max(0.5, 1.0 - (gap - 1500.0) / 17000.0)
+
+
+def confidence_for(record: dict[str, Any]) -> float:
+    """Confidence 0-0.75 from supplement quality + interpolation geometry.
+
+    UNCALIBRATED heuristic score (not a measured accuracy):
+
+    * Base 0.35 (the ballistic model itself is approximate).
+    * Up to 0.25 from how close the cast is to the nearest bracketing
+      frame: ``weight`` is the cast's fractional position between
+      ``frame_before`` and ``frame_after``, so distance to the nearest
+      frame is ``min(weight, 1 - weight)`` — 0 exactly on a frame, 0.5
+      midway. Weights 0.04 and 0.96 score IDENTICALLY (both 0.04 from a
+      frame); the old code scored them 0.01 vs 0.24. The term is scaled
+      by the gap factor (long bracketing gaps = more drift).
+    * +0.10 for quality "ok".
+    * +0.05 when a ``frame_after`` exists (a real post-cast frame
+      anchors the interpolation).
+    * Capped at 0.75: GRID publishes no per-ability projectile speeds,
+      so no landing estimate may claim higher confidence.
     """
     conf = 0.35
     interp = record.get("interpolated") or {}
     weight = interp.get("weight")
-    if isinstance(weight, (int, float)):
-        conf += 0.25 * max(0.0, min(1.0, float(weight)))
+    if isinstance(weight, (int, float)) and math.isfinite(weight):
+        w = max(0.0, min(1.0, float(weight)))
+        nearest = min(w, 1.0 - w)  # 0 = on a frame, 0.5 = midway
+        conf += 0.25 * (1.0 - 2.0 * nearest) * _gap_factor(record)
     if record.get("quality") == "ok":
         conf += 0.10
     if record.get("frame_after"):

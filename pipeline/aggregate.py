@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import pickle
 import random
@@ -35,6 +36,9 @@ from typing import Any
 
 try:  # `python -m pipeline.aggregate` from the repo root
     from pipeline.gridio import (
+        InputIntegrityError,
+        bounds_valid,
+        coords_finite,
         data_dir,
         display_map_name,
         load_meta_players,
@@ -55,6 +59,9 @@ try:  # `python -m pipeline.aggregate` from the repo root
     )
 except ImportError:  # `python pipeline/aggregate.py` from the repo root
     from gridio import (  # type: ignore[no-redef]
+        InputIntegrityError,
+        bounds_valid,
+        coords_finite,
         data_dir,
         display_map_name,
         load_meta_players,
@@ -99,6 +106,11 @@ TOTAL_BUDGET_BYTES = 8 * 1024 * 1024
 HEATMAP_PER_MAP_CAP = 3000
 LANDING_PER_MAP_CAP = 250
 SETUP_POSITIONS_CAP = 40
+
+# Fixed seed for the deterministic random downsampling in enforce_budget
+# (Junie finding #9: systematic stride sampling is not uniform random).
+# The same seed + the same sorted input always yields the same sample.
+DOWNSAMPLE_SEED = 42
 
 # Anti-strat thresholds.
 MIN_ROUNDS_TENDENCY = 5
@@ -293,7 +305,25 @@ class Aggregator:
         self.games_seen: set[str] = set()
         self.rounds_count = 0
         self.events_processed = 0
-        self.casts_total = 0
+        self.casts_total = 0  # casts WITH a position (heatmap points)
+        # Casts without positions (finding #7): every player-used-ability
+        # event is counted here, whether or not it has coordinates, so no
+        # cast vanishes from the totals. casts_seen = casts_total +
+        # casts_no_position + casts_no_map_context.
+        self.casts_seen = 0
+        self.casts_no_position = 0  # map context ok, no coordinates
+        self.casts_no_map_context = 0  # no active round/map at cast time
+        self.casts_no_position_by_ability: Counter = Counter()
+        # Casts excluded from the ability-rate numerators (finding #8):
+        # the numerator must use the same population as the denominator
+        # (round-start agent, attack/defense side). A cast can fail both
+        # checks; casts_excluded_total counts unique casts.
+        self.casts_excluded_unknown_agent = 0
+        self.casts_excluded_unknown_side = 0
+        self.casts_excluded_total = 0
+        # Points/records skipped for invalid coordinates or bounds
+        # (finding #15): counted, never stored at the (500, 500) fallback.
+        self.invalid_coord_points = 0
 
         # Meta registries.
         self.teams: dict[str, str] = {}          # team_id -> name
@@ -318,6 +348,23 @@ class Aggregator:
         self.suppl_in_grid = 0
         self.suppl_joined = 0
         self.suppl_missed = 0
+        # Supplement records skipped for invalid numeric components
+        # (null/NaN/non-finite position, view, or velocity) or for
+        # quality=gap_exceeded (GRID warns the interpolation may cross
+        # rounds). Both are counted, not silently dropped.
+        self.suppl_invalid = 0
+        self.suppl_gap_exceeded = 0
+        # Series with no ability-supplement file upstream (their events
+        # are still processed; no landing zones are projected for them).
+        self.series_missing_supplement: list[str] = []
+        # Series that failed processing (missing/corrupt input): the run
+        # exits non-zero and lists them; a resume retries them.
+        self.series_failures: dict[str, str] = {}  # series_id -> problem
+        # Envelope sequence-number gaps (envelopes carry a contiguous
+        # per-series sequenceNumber starting at 1): a gap means envelopes
+        # are missing mid-file. Counted and reported, not fatal.
+        self.env_seq_gaps = 0
+        self.env_seq_checked = 0
 
         # Round denominators.
         self.rounds_team_map: Counter = Counter()       # (team, map) -> rounds
@@ -345,6 +392,8 @@ class Aggregator:
         self.op_team_rounds: Counter = Counter()   # (team, map, side) -> rounds
         self.op_setup: ReservoirMap = ReservoirMap(SETUP_POSITIONS_CAP)
         self.op_rounds_from_kill_only = 0  # rounds evidenced by kills alone
+        self.op_rounds_from_damage_only = 0  # rounds evidenced by Op damage
+        self.op_damage_events = 0  # player-damaged-player w/ Op source
         self.op_rounds_from_inventory = 0
         # Snapshots whose Operator-holder evidence was skipped because
         # the snapshot belonged to a different game than the active
@@ -355,6 +404,22 @@ class Aggregator:
         self.bucket_counts: Counter = Counter()
         self.bucket_unknown = 0
         self.ft_end_rejected = 0  # freezetime-end events outside the sane window
+        # How each round's proper start was determined (item 8): rounds
+        # with a sane freezetime-end event vs rounds that fell back to
+        # round start + 30 s. The old "estimated" share is
+        # 1 - rounds_ft_ok / rounds_count.
+        self.rounds_ft_ok = 0
+        # How each positioned cast's bucket was determined (item 8):
+        # from the live seriesState game clock (accurate) vs the
+        # occurredAt fallback (estimated). The clock is unusable when it
+        # reads 0 (stale, before the clock starts), is missing, is out of
+        # range, or when the clock phase cannot be determined.
+        self.bucket_clock_used = 0
+        self.bucket_clock_zero = 0
+        self.bucket_clock_missing = 0
+        self.bucket_clock_invalid = 0
+        self.bucket_clock_phase_unknown = 0
+        self.bucket_fallback = 0
 
     # -- meta ------------------------------------------------------------
 
@@ -430,11 +495,27 @@ class SeriesProcessor:
         self.round_start: Any = None  # datetime
         self.round_proper_start: Any = None  # datetime (after buy phase)
         self.round_key: tuple[str, int] | None = None
+        # Round-start agent per player (finding #8): the denominator for
+        # ability rates uses the `character` at round start, so the
+        # numerator must use the same snapshot — never an agent learned
+        # from a later snapshot.
+        self.round_agents: dict[str, str] = {}
+        # Live game-clock state for round-time buckets (item 8): the last
+        # clock value set by a game-set-gameClock event (30 = buy phase,
+        # 100 = live round, 45 = after the spike is planted), the clock
+        # value at plant time, and whether this round's proper start came
+        # from a sane freezetime-end event.
+        self.clock_phase: int | None = None
+        self.plant_clock: float | None = None
+        self.round_ft_ok = False
+        # Last envelope sequenceNumber seen in this series' events file
+        # (envelopes are numbered contiguously from 1 per series).
+        self._last_seq: int | None = None
         # Per-round accumulators, flushed when the next round starts.
         self.round_casts: set[tuple[str, str, str, str, str]] = set()
         self.round_cells: set[tuple[str, str, str, str]] = set()
         self.round_ability: set[tuple[str, str, str]] = set()
-        self.round_op_holders: dict[str, tuple[str, str]] = {}  # player_id -> (team_id, side)
+        self.round_op_holders: dict[str, tuple[str, str, str]] = {}  # player_id -> (team_id, side, evidence source)
         self.round_op_teams: set[tuple[str, str]] = set()  # (team, side)
 
     # -- round lifecycle -------------------------------------------------
@@ -450,7 +531,8 @@ class SeriesProcessor:
             agg.ability_rounds[key] += 1
         if self.round_key is not None and self.map_name:
             _, rno = self.round_key
-            for player_id, (team_id, _side) in self.round_op_holders.items():
+            for player_id, (team_id, _side, _source) in (
+                    self.round_op_holders.items()):
                 agg.op_rounds[(team_id, player_id, self.map_name)] += 1
                 agg.op_rounds_by_no[
                     (team_id, player_id, self.map_name, rno)] += 1
@@ -488,6 +570,13 @@ class SeriesProcessor:
                                              map_info.get("bounds"))
             self.game_maps[game_id] = self.map_name
             self.bounds = map_info.get("bounds")
+        # Round-start agent snapshot (finding #8): the ability-rate
+        # denominator counts rounds by this character, so casts in this
+        # round are attributed to it too.
+        self.round_agents = {}
+        self.clock_phase = None
+        self.plant_clock = None
+        self.round_ft_ok = False
         for team in state.get("teams", []):
             team_id = str(team.get("id", ""))
             side = normalise_side(team.get("side"))
@@ -501,6 +590,7 @@ class SeriesProcessor:
                 char = player.get("character") or {}
                 if char.get("name"):
                     self.game_agents[game_id][player_id] = char["name"]
+                    self.round_agents[player_id] = char["name"]
                     if self.map_name:
                         agg.agent_rounds[
                             (team_id, self.map_name, char["name"], side)] += 1
@@ -510,14 +600,19 @@ class SeriesProcessor:
                 items = (player.get("inventory") or {}).get("items", [])
                 if any(it.get("id") == "operator" for it in items):
                     self._mark_operator_holder(player_id, team_id, side,
-                                               from_inventory=True)
+                                               source="inventory")
                     pos = player.get("position") or {}
                     if ("x" in pos and "y" in pos and self.bounds
                             and self.map_name):
-                        nx, ny, _ = normalise_xy(pos["x"], pos["y"],
-                                                 self.bounds)
-                        agg.op_setup[(team_id, player_id, self.map_name)].add(
-                            {"x": nx, "y": ny, "side": side})
+                        if (coords_finite(pos["x"], pos["y"])
+                                and bounds_valid(self.bounds)):
+                            nx, ny, _ = normalise_xy(pos["x"], pos["y"],
+                                                     self.bounds)
+                            agg.op_setup[
+                                (team_id, player_id, self.map_name)].add(
+                                {"x": nx, "y": ny, "side": side})
+                        else:
+                            agg.invalid_coord_points += 1
 
     def _end_freezetime(self, occurred: Any) -> None:
         """Correct the round-proper start when the event timing is sane."""
@@ -526,25 +621,55 @@ class SeriesProcessor:
         delta = (occurred - self.round_start).total_seconds()
         if FREEZETIME_MIN_S <= delta <= FREEZETIME_MAX_S:
             self.round_proper_start = occurred
+            if not self.round_ft_ok:
+                self.round_ft_ok = True
+                self.agg.rounds_ft_ok += 1
         else:
             self.agg.ft_end_rejected += 1
 
+    # Evidence tiers for Operator possession, strongest first. A round is
+    # counted under its STRONGEST evidence only: a kill-only round that
+    # later gains a snapshot (or damage) is upgraded, never double-counted.
+    _OP_EVIDENCE_RANK = {"inventory": 0, "damage": 1, "kill": 2}
+
     def _mark_operator_holder(self, player_id: str, team_id: str, side: str,
-                              from_inventory: bool) -> None:
+                              source: str = "inventory",
+                              from_inventory: bool | None = None) -> None:
         """Record that a player held an Operator this round.
 
         The holder is stored with the team as observed here, so the
         flush attributes the round to that team, not to the player's
-        latest team in the meta registry.
+        latest team in the meta registry. ``source`` is one of
+        "inventory" (round-start/end snapshot or pickup), "damage"
+        (Operator damage dealt this round), or "kill" (Operator kill
+        this round). ``from_inventory`` is kept as a deprecated alias.
         """
-        if player_id not in self.round_op_holders:
-            self.round_op_holders[player_id] = (team_id, side)
-            if from_inventory:
-                self.agg.op_rounds_from_inventory += 1
-            else:
-                self.agg.op_rounds_from_kill_only += 1
+        if from_inventory is not None:
+            source = "inventory" if from_inventory else "kill"
+        agg = self.agg
+        prev = self.round_op_holders.get(player_id)
+        if prev is None:
+            self.round_op_holders[player_id] = (team_id, side, source)
+            self._count_op_evidence(source, +1)
+        elif (self._OP_EVIDENCE_RANK[source]
+                < self._OP_EVIDENCE_RANK[prev[2]]):
+            # Stronger evidence arrived later in the round (e.g. an
+            # Operator kill followed by a round-end inventory snapshot):
+            # upgrade the round to the stronger tier.
+            self._count_op_evidence(prev[2], -1)
+            self._count_op_evidence(source, +1)
+            self.round_op_holders[player_id] = (team_id, side, source)
         if team_id:
             self.round_op_teams.add((team_id, side))
+
+    def _count_op_evidence(self, source: str, delta: int) -> None:
+        """Adjust the per-tier Operator-round counters by ``delta``."""
+        if source == "inventory":
+            self.agg.op_rounds_from_inventory += delta
+        elif source == "damage":
+            self.agg.op_rounds_from_damage_only += delta
+        else:  # "kill"
+            self.agg.op_rounds_from_kill_only += delta
 
     def _round_elapsed(self, occurred: Any) -> float | None:
         """Seconds since the round proper started (None if unknown)."""
@@ -552,12 +677,90 @@ class SeriesProcessor:
             return None
         return max(0.0, (occurred - self.round_proper_start).total_seconds())
 
+    def _game_clock(self, ev: dict[str, Any]) -> float | None:
+        """Live round clock (seconds remaining) from the event's seriesState.
+
+        The seriesState snapshot carries the game's countdown clock for
+        the current game (matched by game id; a single-game entry is
+        used as a fallback). Returns None when the event carries no clock
+        for this game. The clock is 0 while it has not started yet.
+        """
+        games = (ev.get("seriesState") or {}).get("games") or []
+        clock: Any = None
+        for game in games:
+            if str(game.get("id", "")) == (self.game_id or ""):
+                clock = (game.get("clock") or {}).get("currentSeconds")
+                break
+        if clock is None and len(games) == 1:
+            clock = (games[0].get("clock") or {}).get("currentSeconds")
+        if isinstance(clock, (int, float)):
+            return float(clock)
+        return None
+
+    def _cast_elapsed(self, ev: dict[str, Any],
+                      occurred: Any) -> tuple[float | None, str]:
+        """Seconds since the round proper started for one cast.
+
+        Primary source: the live seriesState game clock (item 8). The
+        clock counts down from 100 during the live round, from 30 during
+        the buy phase, and from 45 after the spike is planted; the
+        current phase comes from the game-set-gameClock events seen so
+        far in stream order (immune to occurredAt delays). A clock value
+        above 45 can only be the live-round countdown, so it is trusted
+        even when the phase tracker missed the 100-set event. Fallback:
+        the envelope occurredAt relative to the round-proper start (the
+        old method — an estimate whenever occurredAt is delayed).
+
+        Returns (elapsed, method) with method "clock" or "fallback";
+        elapsed is None only when neither source can time the cast.
+        Counters record exactly why the clock could not be used.
+        """
+        agg = self.agg
+        clock = self._game_clock(ev)
+        if clock is None:
+            agg.bucket_clock_missing += 1
+        elif not math.isfinite(clock):
+            agg.bucket_clock_invalid += 1
+        elif clock == 0:
+            # Stale clock: the game clock has not started yet (seen on
+            # casts emitted before the first clock-set event).
+            agg.bucket_clock_zero += 1
+        elif not 0.0 < clock <= 100.0:
+            agg.bucket_clock_invalid += 1
+        else:
+            elapsed: float | None = None
+            if clock > 45.0:
+                elapsed = 100.0 - clock  # live round, whatever the phase
+            elif self.clock_phase == 30:
+                elapsed = 0.0  # buy phase counts as 0-20s
+            elif self.clock_phase == 100:
+                elapsed = 100.0 - clock
+            elif self.clock_phase == 45 and self.plant_clock is not None:
+                elapsed = ((100.0 - self.plant_clock) + (45.0 - clock))
+            if elapsed is not None:
+                agg.bucket_clock_used += 1
+                return elapsed, "clock"
+            agg.bucket_clock_phase_unknown += 1
+        fallback = self._round_elapsed(occurred)
+        if fallback is not None:
+            agg.bucket_fallback += 1
+        return fallback, "fallback"
+
     # -- events pass -----------------------------------------------------
 
     def process_events(self, path: str) -> None:
         """Stream one series' events file and update the aggregates."""
         agg = self.agg
+        self._last_seq = None
         for env in stream_jsonl_zst(path):
+            # Envelope sequence numbers are contiguous from 1 per series;
+            # a gap means envelopes are missing mid-file.
+            seq = env.get("sequenceNumber")
+            if isinstance(seq, int):
+                agg.env_seq_checked += 1
+                if self._last_seq is not None and seq != self._last_seq + 1:
+                    agg.env_seq_gaps += 1
+                self._last_seq = seq
             occurred = parse_iso(env.get("occurredAt"))
             for ev in env.get("events", []):
                 agg.events_processed += 1
@@ -579,6 +782,22 @@ class SeriesProcessor:
                                       occurred, state)
                 elif etype == "round-ended-freezetime":
                     self._end_freezetime(occurred)
+                elif etype == "game-set-gameClock":
+                    # Live round-clock phase for bucket timing (item 8):
+                    # 30 = buy phase, 100 = live round, 45 = post-plant.
+                    # Stream order (not occurredAt) defines the phase.
+                    clk = (state.get("clock") or {}).get("currentSeconds")
+                    if isinstance(clk, (int, float)):
+                        self.clock_phase = int(clk)
+                elif etype in ("player-completed-plantBomb",
+                               "team-completed-plantBomb"):
+                    # The spike is planted: the clock is set to 45 and
+                    # counts down from there. Remember the clock value at
+                    # plant time so post-plant casts can be timed.
+                    self.clock_phase = 45
+                    planted_at = self._game_clock(ev)
+                    if planted_at is not None and math.isfinite(planted_at):
+                        self.plant_clock = planted_at
                 elif etype in ("game-ended-round", "game-started-gameClock"):
                     # End-of-round / game-start snapshots: agent mapping +
                     # Operator inventory evidence (no setup positions here —
@@ -606,6 +825,10 @@ class SeriesProcessor:
                         self.bounds = None
                         self.round_start = None
                         self.round_proper_start = None
+                        self.round_agents = {}
+                        self.clock_phase = None
+                        self.plant_clock = None
+                        self.round_ft_ok = False
                         self.game_id = gid
                     # Operator-holder evidence only counts for the round
                     # that is actually active: the snapshot must belong
@@ -652,6 +875,8 @@ class SeriesProcessor:
                                     from_inventory=True)
                 elif etype == "player-used-ability":
                     self._handle_ability_cast(ev, occurred)
+                elif etype == "player-damaged-player":
+                    self._handle_damage(ev)
                 elif etype == "player-pickedUp-item":
                     target = ev.get("target") or {}
                     if target.get("id") == "operator":
@@ -666,10 +891,17 @@ class SeriesProcessor:
         self._flush_round()
 
     def _handle_ability_cast(self, ev: dict[str, Any], occurred: Any) -> None:
-        """Record one ability cast as a heatmap point + tendency signal."""
+        """Record one ability cast: heatmap point + tendency signal + join.
+
+        Finding #7: a cast is counted even when it has no coordinates —
+        only the spatial outputs (heatmap point, placement cell) require
+        a position. Finding #8: the tendency counters use the round-start
+        agent and the attack/defense side only — the same population the
+        denominators measure. Casts outside that population are counted
+        as excluded, never forced into a rate.
+        """
         agg = self.agg
-        if self.map_name is None or self.bounds is None:
-            return  # no map context yet (should not happen after round 1)
+        agg.casts_seen += 1
         actor = ev.get("actor") or {}
         state = actor.get("state") or {}
         game_state = state.get("game") or {}
@@ -677,40 +909,75 @@ class SeriesProcessor:
         team_id = str(state.get("teamId", ""))
         side = normalise_side(state.get("side"))
         ability = str((ev.get("target") or {}).get("id", ""))
-        agent = (self.game_agents.get(self.game_id or {}, {})
-                 .get(player_id, "unknown"))
+        # Round-start agent first (the denominator's population); fall
+        # back to the latest snapshot mapping only for the heatmap label.
+        agent = self.round_agents.get(player_id)
+        agent_known = agent is not None
+        if not agent_known:
+            agent = (self.game_agents.get(self.game_id or "", {})
+                     .get(player_id, "unknown"))
         agg.register_player(player_id, state.get("name", ""), team_id)
+        if self.map_name is None or self.bounds is None:
+            agg.casts_no_map_context += 1
+            return  # no map context yet (should not happen after round 1)
         pos = game_state.get("position") or {}
-        if "x" not in pos or "y" not in pos:
-            return
-        nx, ny, in_bounds = normalise_xy(pos["x"], pos["y"], self.bounds)
-        if not in_bounds:
-            agg.oob_points += 1
-        bucket = round_time_bucket(self._round_elapsed(occurred))
-        agg.bucket_counts[bucket] += 1
-        if bucket == "unknown":
-            agg.bucket_unknown += 1
-        agg.casts_total += 1
-        agg.heatmap_total += 1
-        agg.heatmap_by_map_total[self.map_name] += 1
-        agg.heatmap_points[self.map_name].add({
-            "map": self.map_name,
-            "team_id": team_id,
-            "player_id": player_id,
-            "agent": agent,
-            "ability": ability,
-            "side": side,
-            "x": nx,
-            "y": ny,
-            "round_time_bucket": bucket,
-        })
-        # Per-round tendency signals.
-        self.round_casts.add((team_id, self.map_name, agent, ability, side))
-        self.round_ability.add((team_id, self.map_name, ability))
-        if is_placeable(ability):
-            self.round_cells.add(
-                (team_id, self.map_name, ability, sector_label(nx, ny)))
-        # Context for the supplement join.
+        has_pos = ("x" in pos and "y" in pos
+                   and coords_finite(pos["x"], pos["y"])
+                   and bounds_valid(self.bounds))
+        if not has_pos:
+            agg.casts_no_position += 1
+            agg.casts_no_position_by_ability[ability] += 1
+            if ("x" in pos and "y" in pos
+                    and not (coords_finite(pos["x"], pos["y"])
+                             and bounds_valid(self.bounds))):
+                agg.invalid_coord_points += 1
+        else:
+            nx, ny, in_bounds = normalise_xy(pos["x"], pos["y"], self.bounds)
+            if not in_bounds:
+                agg.oob_points += 1
+            elapsed, _method = self._cast_elapsed(ev, occurred)
+            bucket = round_time_bucket(elapsed)
+            agg.bucket_counts[bucket] += 1
+            if bucket == "unknown":
+                agg.bucket_unknown += 1
+            agg.casts_total += 1
+            agg.heatmap_total += 1
+            agg.heatmap_by_map_total[self.map_name] += 1
+            agg.heatmap_points[self.map_name].add({
+                "map": self.map_name,
+                "team_id": team_id,
+                "player_id": player_id,
+                "agent": agent,
+                "ability": ability,
+                "side": side,
+                "x": nx,
+                "y": ny,
+                "round_time_bucket": bucket,
+            })
+            # Per-round tendency signals.
+            if is_placeable(ability):
+                self.round_cells.add(
+                    (team_id, self.map_name, ability, sector_label(nx, ny)))
+        # Non-spatial tendency signals: the cast counts towards ability
+        # frequency even without coordinates — but only on the
+        # denominator's population (finding #8). Anything outside it is
+        # counted as excluded, not silently folded into a rate.
+        excluded = False
+        if not agent_known:
+            agg.casts_excluded_unknown_agent += 1
+            excluded = True
+        if side not in ("attack", "defense"):
+            agg.casts_excluded_unknown_side += 1
+            excluded = True
+        if excluded:
+            agg.casts_excluded_total += 1
+        else:
+            self.round_casts.add(
+                (team_id, self.map_name, agent, ability, side))
+            self.round_ability.add((team_id, self.map_name, ability))
+        # Context for the supplement join (finding #7): the supplement
+        # carries its own position, view, and velocity, so a cast without
+        # coordinates in the event can still project a landing zone.
         self.ability_events[ev.get("id", "")] = {
             "map": self.map_name,
             "bounds": self.bounds,
@@ -720,6 +987,32 @@ class SeriesProcessor:
             "agent": agent,
             "ability": ability,
         }
+
+    def _handle_damage(self, ev: dict[str, Any]) -> None:
+        """Record Operator damage as possession evidence (item 8).
+
+        A player-damaged-player event whose round delta lists the
+        Operator as a damage source proves the actor held the Operator
+        this round — including rounds with Operator damage but no kill,
+        which the kill fallback cannot see. Tier: below inventory
+        snapshots, above kills (see _mark_operator_holder).
+        """
+        agg = self.agg
+        if self.map_name is None:
+            return
+        actor = ev.get("actor") or {}
+        state = actor.get("state") or {}
+        delta = (actor.get("stateDelta") or {}).get("round") or {}
+        sources = delta.get("damageDealtSources") or []
+        if not any(((src.get("source") or {}).get("name") or "").lower()
+                   == "operator" for src in sources):
+            return
+        player_id = str(actor.get("id", ""))
+        team_id = str(state.get("teamId", ""))
+        side = normalise_side(state.get("side"))
+        agg.op_damage_events += 1
+        self._mark_operator_holder(player_id, team_id, side,
+                                   source="damage")
 
     def _handle_kill(self, ev: dict[str, Any]) -> None:
         """Record Operator kills (and kill-based ownership fallback)."""
@@ -760,12 +1053,26 @@ class SeriesProcessor:
             if not is_throwable(ability):
                 continue
             if rec.get("quality") == "gap_exceeded":
-                continue  # GRID warns that interpolated frames may cross rounds.
+                # GRID warns that interpolated frames may cross rounds.
+                agg.suppl_gap_exceeded += 1
+                continue
             interp = rec.get("interpolated") or rec.get("frame_before") or {}
             pos = interp.get("position") or {}
             view = interp.get("view") or {}
             vel = interp.get("velocity") or {}
-            if "x" not in pos or "y" not in pos or "z" not in pos:
+            # All nine components must be present finite numbers (finding
+            # #15): null/NaN components used to fail in float() or silently
+            # become zero. Invalid records are counted, not projected.
+            def _vec3_ok(v: Any) -> bool:
+                return (isinstance(v, dict) and all(
+                    isinstance(v.get(k), (int, float))
+                    and math.isfinite(v[k]) for k in ("x", "y", "z")))
+
+            if not all(_vec3_ok(v) for v in (pos, view, vel)):
+                agg.suppl_invalid += 1
+                continue
+            if not bounds_valid(ctx["bounds"]):
+                agg.suppl_invalid += 1
                 continue
             est = project_landing(pos, view, vel, ability)
             if est is None:
@@ -794,17 +1101,29 @@ class SeriesProcessor:
     # -- driver ----------------------------------------------------------
 
     def process_series(self, series_id: str) -> bool:
-        """Process one series' events + supplement files. Returns success."""
+        """Process one series' events + supplement files. Returns success.
+
+        A missing events file is a hard failure (finding #10): it raises
+        ``FileNotFoundError`` naming the file instead of returning False
+        and letting the run silently produce partial aggregates. A missing
+        supplement file is not fatal — one series (2855902) has none
+        upstream — but it is recorded per series for the validation
+        report. Corrupt input raises ``InputIntegrityError`` (also fatal
+        for the series; the driver records it and exits non-zero).
+        """
         events_path = os.path.join(self.raw_dir, "val",
                                    f"events_{series_id}_grid.jsonl.zst")
         suppl_path = os.path.join(self.raw_dir, "supplement",
                                   f"{series_id}.jsonl.zst")
-        try:
-            self.process_events(events_path)
-        except FileNotFoundError:
-            return False
+        if not os.path.exists(events_path):
+            raise FileNotFoundError(
+                f"required events file missing for series {series_id}: "
+                f"{events_path}")
+        self.process_events(events_path)
         if os.path.exists(suppl_path):
             self.process_supplement(suppl_path)
+        elif series_id not in self.agg.series_missing_supplement:
+            self.agg.series_missing_supplement.append(series_id)
         return True
 
 
@@ -833,13 +1152,60 @@ def build_meta(agg: Aggregator, series_ids: list[str],
         "maps": maps,
         # Extra (documented) fields — the frontend ignores unknown keys.
         "series_ids": series_ids,
+        "casts": {
+            "seen": agg.casts_seen,
+            "with_position": agg.casts_total,
+            "without_position": agg.casts_no_position,
+            "no_map_context": agg.casts_no_map_context,
+            "without_position_by_ability": dict(
+                sorted(agg.casts_no_position_by_ability.items(),
+                       key=lambda kv: (-kv[1], kv[0]))),
+        },
+        "excluded_from_ability_rates": {
+            # Casts outside the denominator's population (round-start
+            # agent, attack/defense side). A cast can fail both checks;
+            # "total" counts unique casts. See METHODOLOGY.md §5.3.
+            "unknown_agent": agg.casts_excluded_unknown_agent,
+            "unknown_side": agg.casts_excluded_unknown_side,
+            "total": agg.casts_excluded_total,
+        },
+        "round_time_buckets": {
+            "method": ("live seriesState game clock when usable "
+                       "(countdown from 100, 30 in buy phase, 45 after "
+                       "plant); envelope occurredAt relative to the "
+                       "round-proper start as fallback"),
+            "clock_used": agg.bucket_clock_used,
+            "fallback_occurredAt": agg.bucket_fallback,
+            "clock_unusable_zero": agg.bucket_clock_zero,
+            "clock_unusable_missing": agg.bucket_clock_missing,
+            "clock_unusable_invalid": agg.bucket_clock_invalid,
+            "clock_unusable_phase_unknown": agg.bucket_clock_phase_unknown,
+            "rounds_with_freezetime_end": agg.rounds_ft_ok,
+            "rounds_total": agg.rounds_count,
+        },
+        "operator_evidence": {
+            "rounds_from_inventory": agg.op_rounds_from_inventory,
+            "rounds_from_damage_only": agg.op_rounds_from_damage_only,
+            "rounds_from_kill_only": agg.op_rounds_from_kill_only,
+            "operator_damage_events": agg.op_damage_events,
+        },
+        "input_integrity": {
+            "series_failed": agg.series_failed,
+            "failures": agg.series_failures,
+            "series_missing_supplement": agg.series_missing_supplement,
+            "envelope_sequence_gaps": agg.env_seq_gaps,
+            "envelopes_checked": agg.env_seq_checked,
+            "invalid_coord_points": agg.invalid_coord_points,
+            "supplement_invalid_records": agg.suppl_invalid,
+            "supplement_gap_exceeded": agg.suppl_gap_exceeded,
+        },
         "heatmap_sampling": {
             "points_total": agg.heatmap_total,
             "points_kept": heatmap_kept,
             "method": ("reservoir sampling per map (cap "
-                       f"{agg.heatmap_cap}/map, seed 42); systematic "
-                       "stride downsampling applied only if the 8 MB "
-                       "total budget would otherwise be exceeded"),
+                       f"{agg.heatmap_cap}/map, seed 42); deterministic "
+                       "random subsampling (seed 42) applied only if the "
+                       "8 MB total budget would otherwise be exceeded"),
             "per_map_cap": agg.heatmap_cap,
         },
         "landing_zones_note": (
@@ -1125,9 +1491,13 @@ def enforce_budget(outputs: dict[str, tuple[Any, bool]],
                    budget: int) -> tuple[dict[str, int], dict[str, int]]:
     """Downsample heatmaps/landing zones until the total fits the budget.
 
-    ``outputs`` maps filename -> (object, compact?). Heatmaps are stride-
-    downsampled first (they dominate the size), then landing zones. Returns
-    (final per-file sizes in bytes, halvings applied per file).
+    ``outputs`` maps filename -> (object, compact?). Heatmaps are
+    downsampled first (they dominate the size), then landing zones.
+    Downsampling is a DETERMINISTIC RANDOM subsample (``random.Random``
+    with fixed seed ``DOWNSAMPLE_SEED``), not the old systematic stride
+    over the sorted list — taking every second sorted item is not a
+    uniform random sample (finding #9). Returns (final per-file sizes
+    in bytes, halvings applied per file).
     """
     def total() -> int:
         return sum(json_size(obj, comp) for obj, comp in outputs.values())
@@ -1142,8 +1512,15 @@ def enforce_budget(outputs: dict[str, tuple[Any, bool]],
         target = max(cands, key=lambda f: json_size(*outputs[f]))
         strides[target] = strides.get(target, 0) + 1
         obj, comp = outputs[target]
-        # Progressive halving: keep every 2nd item of the current list.
-        outputs[target] = (obj[::2], comp)
+        # Deterministic random halving: same seed + same input list
+        # always yields the same sample. The input list is sorted, so
+        # the sample is reproducible across runs; re-sort the sampled
+        # items (canonical JSON order) so the file stays ordered.
+        rng = random.Random(DOWNSAMPLE_SEED)
+        keep = len(obj) // 2
+        sampled = rng.sample(obj, keep)
+        sampled.sort(key=lambda item: json.dumps(item, sort_keys=True))
+        outputs[target] = (sampled, comp)
     return ({f: json_size(obj, comp) for f, (obj, comp) in outputs.items()},
             strides)
 
@@ -1174,9 +1551,55 @@ def write_validation_md(path: str, agg: Aggregator,
         f"- Games: **{len(agg.games_seen)}**",
         f"- Rounds: **{agg.rounds_count}**",
         f"- Events processed: **{agg.events_processed}**",
-        f"- Ability casts seen: **{agg.casts_total}**",
+        f"- Ability casts seen: **{agg.casts_seen}** "
+        f"({agg.casts_total:,} with a position, "
+        f"{agg.casts_no_position:,} without a position, "
+        f"{agg.casts_no_map_context:,} with no map context)",
         f"- Teams: **{len(agg.teams)}**, players: **{len(agg.players)}**, "
         f"maps: **{len(agg.maps)}**",
+        "",
+        "## Input integrity",
+        "",
+        f"- Series failed (missing/corrupt input): "
+        f"{agg.series_failed or 'none'}",
+    ] + [
+        f"  - {sid}: {agg.series_failures[sid]}"
+        for sid in agg.series_failed
+    ] + [
+        f"- Series with no ability-supplement file upstream: "
+        f"{agg.series_missing_supplement or 'none'}",
+        f"- Envelope sequence-number gaps (envelopes missing mid-file): "
+        f"{agg.env_seq_gaps} (of {agg.env_seq_checked:,} envelopes checked)",
+        f"- Points skipped for invalid coordinates/bounds (null/NaN/"
+        f"degenerate): {agg.invalid_coord_points}",
+        f"- Supplement records skipped for invalid numeric components: "
+        f"{agg.suppl_invalid}",
+        f"- Supplement records skipped for quality=gap_exceeded: "
+        f"{agg.suppl_gap_exceeded}",
+        "",
+        "## Casts without positions (finding #7)",
+        "",
+        f"- Casts with no coordinates in the event (map context ok): "
+        f"{agg.casts_no_position:,}",
+        f"- Casts with no map context at cast time: "
+        f"{agg.casts_no_map_context:,}",
+        "- Without a position, by ability: "
+        f"{dict(agg.casts_no_position_by_ability.most_common(10)) or 'none'}",
+        "- These casts are still counted in the tendency counters and "
+        "the supplement join; only the heatmap point and the placement "
+        "cell require coordinates.",
+        "",
+        "## Excluded from ability rates (finding #8)",
+        "",
+        f"- Casts excluded (unknown round-start agent): "
+        f"{agg.casts_excluded_unknown_agent:,}",
+        f"- Casts excluded (unknown side): "
+        f"{agg.casts_excluded_unknown_side:,}",
+        f"- Casts excluded in total (unique casts): "
+        f"{agg.casts_excluded_total:,}",
+        "- The numerator and the denominator are measured on the same "
+        "population (round-start agent, attack/defense side); excluded "
+        "casts never enter a rate.",
         "",
         "## Supplement join (supplement <-> events)",
         "",
@@ -1185,6 +1608,9 @@ def write_validation_md(path: str, agg: Aggregator,
         f"- Joined on `grid_event_id`: {agg.suppl_joined} "
         f"(**{join_rate:.1%}** of in-grid records)",
         f"- Unmatched in-grid records: {agg.suppl_missed}",
+        f"- Skipped after join (invalid numerics): {agg.suppl_invalid}",
+        f"- Skipped after join (quality=gap_exceeded): "
+        f"{agg.suppl_gap_exceeded}",
         "",
         "## Coordinate validation",
         "",
@@ -1196,6 +1622,8 @@ def write_validation_md(path: str, agg: Aggregator,
         "clamped to bounds)",
         f"- Map bounds mismatches across series: "
         f"{dict(agg.map_bounds_mismatch) or 'none'}",
+        f"- Points skipped for invalid coordinates/bounds: "
+        f"{agg.invalid_coord_points}",
         "",
         "## Round-time buckets",
         "",
@@ -1203,11 +1631,25 @@ def write_validation_md(path: str, agg: Aggregator,
         f"- Casts with unknown round time: {agg.bucket_unknown}",
         f"- Freezetime-end events rejected (outside 20-45 s window): "
         f"{agg.ft_end_rejected}",
+        f"- Rounds whose proper start came from a sane freezetime-end "
+        f"event: {agg.rounds_ft_ok:,} of {agg.rounds_count:,} "
+        f"({(agg.rounds_ft_ok / agg.rounds_count if agg.rounds_count else 0.0):.1%} — the rest fell "
+        "back to round start + 30 s under the old method)",
+        f"- Buckets timed from the live game clock: "
+        f"{agg.bucket_clock_used:,}; from the occurredAt fallback: "
+        f"{agg.bucket_fallback:,} "
+        f"(clock unusable: zero={agg.bucket_clock_zero:,}, "
+        f"missing={agg.bucket_clock_missing:,}, "
+        f"invalid={agg.bucket_clock_invalid:,}, "
+        f"phase unknown={agg.bucket_clock_phase_unknown:,})",
         "",
         "## Operator evidence",
         "",
         f"- Rounds with Operator evidenced by inventory snapshot: "
         f"{agg.op_rounds_from_inventory}",
+        f"- Rounds evidenced by Operator damage only: "
+        f"{agg.op_rounds_from_damage_only} "
+        f"({agg.op_damage_events:,} Operator-damage events)",
         f"- Rounds evidenced by Operator kill only (fallback): "
         f"{agg.op_rounds_from_kill_only}",
         f"- Total Operator kills: {sum(agg.op_kills.values())}",
@@ -1233,9 +1675,10 @@ def write_validation_md(path: str, agg: Aggregator,
         f"- Landing zones: {landing_kept:,} kept of {agg.landing_total:,} "
         f"projected (reservoir per map, cap {agg.landing_cap}/map)",
         f"- Budget downsampling (halvings applied to fit 8 MB): "
-        f"{halvings or 'none'}",
+        f"{halvings or 'none'} "
+        f"(deterministic random subsampling, seed {DOWNSAMPLE_SEED})",
         "",
-        "## Distribution per map (casts seen)",
+        "## Distribution per map (casts with a position)",
         "",
     ]
     for map_name, n in agg.heatmap_by_map_total.most_common():
@@ -1244,13 +1687,19 @@ def write_validation_md(path: str, agg: Aggregator,
         "",
         "## Caveats (see pipeline/README.md for detail)",
         "",
-        "- Round-time buckets use envelope `occurredAt` relative to the "
-        "round-proper start (freezetime end, or round start + 30 s). GRID "
-        "timestamps are occasionally delayed; buckets are approximate.",
+        "- Round-time buckets use the live seriesState game clock when "
+        "usable (countdown from 100, 30 in buy phase, 45 after plant) "
+        "and fall back to envelope `occurredAt` relative to the "
+        "round-proper start (freezetime end, or round start + 30 s). "
+        "GRID timestamps are occasionally delayed; fallback buckets are "
+        "approximate.",
         "- Landing zones are ballistic ESTIMATES with nominal projectile "
-        "speeds, not measured trajectories.",
+        "speeds, not measured trajectories. Confidence is an uncalibrated "
+        "score from distance to the nearest bracketing frame, the gap "
+        "between the frames, and the record quality — capped at 0.75.",
         "- Operator ownership is evidenced by inventory snapshots and "
-        "pickups; kill-based rounds are a documented fallback.",
+        "pickups, then by Operator damage, then by Operator kills as a "
+        "documented fallback.",
         "",
     ]
     with open(path, "w", encoding="utf-8") as fh:
@@ -1290,6 +1739,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--resume", default=None,
                         help="Checkpoint file to resume from (skips series "
                              "already processed).")
+    parser.add_argument("--validation-md", default=None,
+                        help="Where to write the validation report "
+                             "(default: <repo>/pipeline/VALIDATION.md; "
+                             "tests point it at a temp file so a test run "
+                             "never overwrites the real report).")
     args = parser.parse_args(argv)
 
     raw_dir = args.data_dir or data_dir()
@@ -1303,12 +1757,48 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Selected {len(selected)} series from {len(rows)} in series.csv",
           flush=True)
 
+    # Fail explicitly BEFORE any output is replaced (finding #10): every
+    # selected series must have its required events file. Missing files
+    # are named and the run stops with a non-zero exit.
+    missing_events = [
+        row["series_id"]
+        for row in selected
+        if not os.path.exists(os.path.join(
+            raw_dir, "val", f"events_{row['series_id']}_grid.jsonl.zst"))
+    ]
+    if missing_events:
+        for series_id in missing_events:
+            print(f"ERROR: required events file missing for series "
+                  f"{series_id}: "
+                  f"{os.path.join(raw_dir, 'val', 'events_' + series_id + '_grid.jsonl.zst')}",
+                  file=sys.stderr, flush=True)
+        print(f"ERROR: {len(missing_events)} required events file(s) "
+              f"missing; refusing to replace the existing aggregates.",
+              file=sys.stderr, flush=True)
+        return 2
+
+    def checkpoint_config() -> dict[str, Any]:
+        """Run configuration a checkpoint is only valid for.
+
+        Data dir + sampling caps + budget: resuming with different ones
+        would mix aggregates from different inputs. ``--limit`` is
+        deliberately NOT part of it: it is only a progress cap, and the
+        resume logic (skip already-processed series) stays correct when
+        the limit grows between runs — which is how a long run is
+        resumed in chunks.
+        """
+        return {"data_dir": raw_dir,
+                "heatmap_cap": args.heatmap_cap,
+                "landing_cap": args.landing_cap,
+                "budget": args.budget}
+
     def save_checkpoint() -> None:
         if not args.checkpoint:
             return
         tmp = args.checkpoint + ".tmp"
         with open(tmp, "wb") as fh:
-            pickle.dump({"agg": agg, "series_ids": series_ids}, fh)
+            pickle.dump({"agg": agg, "series_ids": series_ids,
+                         "config": checkpoint_config()}, fh)
         os.replace(tmp, args.checkpoint)
 
     series_ids: list[str] = []
@@ -1316,9 +1806,33 @@ def main(argv: list[str] | None = None) -> int:
     if args.resume:
         with open(args.resume, "rb") as fh:
             state = pickle.load(fh)
+        saved_config = state.get("config") or {}
+        current_config = checkpoint_config()
+        mismatched = [k for k in current_config
+                      if saved_config.get(k) != current_config[k]]
+        if mismatched:
+            print("ERROR: checkpoint configuration does not match this "
+                  f"run (mismatched: {mismatched}).\n  checkpoint: "
+                  f"{saved_config}\n  this run: {current_config}\n"
+                  "Refusing to resume with a different data dir, cap, "
+                  "or budget.", file=sys.stderr, flush=True)
+            return 2
         agg = state["agg"]
         series_ids = state["series_ids"]
-        done = set(series_ids) | set(agg.series_failed)
+        if not hasattr(agg, "casts_seen"):
+            # Checkpoint predates the Phase 2 counters: its aggregates
+            # cannot be resumed safely.
+            print("ERROR: checkpoint was written by an older pipeline "
+                  "version (missing Phase 2 counters); delete it and "
+                  "re-run from scratch.", file=sys.stderr, flush=True)
+            return 2
+        # Failed series are RETRIED on resume (finding #10): only
+        # successfully processed series count as done. Any failure
+        # recorded in the checkpoint is cleared and re-recorded if the
+        # retry fails again.
+        agg.series_failed = []
+        agg.series_failures = {}
+        done = set(series_ids)
         print(f"Resumed from {args.resume}: {len(done)} series already done",
               flush=True)
     else:
@@ -1339,12 +1853,19 @@ def main(argv: list[str] | None = None) -> int:
         if series_id in done:
             continue
         proc = SeriesProcessor(agg, raw_dir)
-        ok = proc.process_series(series_id)
-        if ok:
+        try:
+            proc.process_series(series_id)
+        except (FileNotFoundError, InputIntegrityError, OSError,
+                ValueError) as exc:
+            # Missing/corrupt input for this series: record it explicitly
+            # and keep going; the run exits non-zero at the end.
+            agg.series_failed.append(series_id)
+            agg.series_failures[series_id] = str(exc)
+            print(f"ERROR: series {series_id} failed: {exc}",
+                  file=sys.stderr, flush=True)
+        else:
             agg.series_processed += 1
             series_ids.append(series_id)
-        else:
-            agg.series_failed.append(series_id)
         done.add(series_id)
         if agg.series_processed % 25 == 0 or i == len(selected):
             print(f"  [{i}/{len(selected)}] series {series_id} — "
@@ -1399,6 +1920,16 @@ def main(argv: list[str] | None = None) -> int:
     outputs["meta.json"][0]["heatmap_sampling"]["points_kept"] = heatmap_kept
     sizes["meta.json"] = json_size(outputs["meta.json"][0], False)
 
+    # Finding #11: if the budget cannot be met, stop BEFORE writing —
+    # never publish aggregates that violate the size contract.
+    total = sum(sizes.values())
+    if total > args.budget:
+        print(f"ERROR: output total {total:,} bytes exceeds the budget "
+              f"{args.budget:,} bytes even after downsampling; refusing "
+              f"to write. Reduce --heatmap-cap/--landing-cap or raise "
+              f"--budget.", file=sys.stderr, flush=True)
+        return 1
+
     for fname, (obj, compact) in outputs.items():
         with open(os.path.join(out_dir, fname), "w", encoding="utf-8") as fh:
             if compact:
@@ -1413,7 +1944,8 @@ def main(argv: list[str] | None = None) -> int:
           flush=True)
     print(f"Series: {agg.series_processed}, games: {len(agg.games_seen)}, "
           f"rounds: {agg.rounds_count}, events: {agg.events_processed:,}, "
-          f"casts: {agg.casts_total:,}", flush=True)
+          f"casts: {agg.casts_seen:,} seen / {agg.casts_total:,} with "
+          f"position", flush=True)
     print(f"Supplement join: {agg.suppl_joined:,}/{agg.suppl_in_grid:,} "
           f"in-grid records", flush=True)
     print(f"Out-of-bounds heatmap points (pre-clamp): {agg.oob_points}",
@@ -1421,11 +1953,27 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Cards: anti-strat={len(anti_strat)} "
           f"self-scout={len(self_scout)} "
           f"operator profiles={len(operators)}", flush=True)
+    print(f"Buckets: clock={agg.bucket_clock_used:,} "
+          f"fallback={agg.bucket_fallback:,}; Operator evidence: "
+          f"inventory={agg.op_rounds_from_inventory:,} "
+          f"damage-only={agg.op_rounds_from_damage_only:,} "
+          f"kill-only={agg.op_rounds_from_kill_only:,}", flush=True)
 
     write_validation_md(
-        os.path.join(repo_root(), "pipeline", "VALIDATION.md"),
+        args.validation_md
+        or os.path.join(repo_root(), "pipeline", "VALIDATION.md"),
         agg, sizes, heatmap_kept, landing_kept, halvings)
-    print("Wrote pipeline/VALIDATION.md", flush=True)
+    print("Wrote validation report", flush=True)
+    if agg.series_failed:
+        # KEEP the checkpoint: the operator can fix the failing inputs
+        # (or the code) and resume with --resume instead of re-running
+        # the whole set.
+        print(f"ERROR: {len(agg.series_failed)} series failed: "
+              f"{', '.join(agg.series_failed)} (see VALIDATION.md and "
+              f"meta.json input_integrity for details); aggregates are "
+              f"PARTIAL; checkpoint kept for resume.",
+              file=sys.stderr, flush=True)
+        return 1
     if args.checkpoint and os.path.exists(args.checkpoint):
         os.remove(args.checkpoint)
         print(f"Removed checkpoint {args.checkpoint}", flush=True)

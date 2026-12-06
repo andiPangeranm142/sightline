@@ -6,9 +6,10 @@ for coaches. Every number in this document is verified against
 
 > **Read the caveats first.** Section 6 lists every known limitation of the
 > data and the estimates SIGHTLINE makes — including the fact that round-time
-> buckets are estimated for 21.1% of rounds, 31.7% of Operator rounds are
-> evidenced by kills alone, and landing zones are ballistic estimates, never
-> measured positions. Nothing in this document hides those limits.
+> buckets fall back to an `occurredAt` estimate for 4.65% of casts, 1 of
+> 14,122 Operator rounds rests on kill evidence alone, and landing zones
+> are ballistic estimates, never measured positions. Nothing in this
+> document hides those limits.
 
 ## 1. The problem
 
@@ -70,6 +71,7 @@ projected for it (see caveat 6.5).
 
 - **857** series, **2,168** games, **43,032** rounds
 - **3,494,416** events processed, **1,409,503** ability casts seen
+  (1,409,503 with a position, 0 without a position, 0 with no map context)
 - **160** teams, **820** players, **13** maps
 - Most-played maps: Haven (283,471 casts), Lotus (231,201), Pearl
   (154,706); rarest: Summit (1,981 casts — see caveat 6.4)
@@ -80,9 +82,11 @@ The raw GRID data is licensed hackathon-only and is **never committed** to
 this repo (`.gitignore` excludes `*.zst` / `*.jsonl`). The full VALORANT
 starter dataset is ~160 GB uncompressed (all 857 series, per the starter
 README). The repo holds only the aggregates the pipeline produces: six JSON
-files totalling **8,001,836 bytes (7.63 MB)** in `docs/data/`. Raw files were
-downloaded individually over HTTPS from the starter repo and verified
-against the GitHub tree API — the starter repo itself was never `git clone`d
+files totalling **8,022,653 bytes (7.65 MB)** in `docs/data/`, 22,653 bytes
+over the 8,000,000-byte soft threshold, still under the 8,388,608-byte
+(8 MiB) hard budget enforced by the pipeline. Raw files were downloaded
+individually over HTTPS from the starter repo and verified against the
+GitHub tree API — the starter repo itself was never `git clone`d
 (see `pipeline/README.md`).
 
 ## 3. Pipeline — streaming aggregation
@@ -123,9 +127,11 @@ produces the landing-zone estimates (Section 5.5).
   team (171 players in this dataset appear on more than one team).
 - **Heatmaps / landing zones** via per-map reservoir sampling (cap
   3,000/map for heatmaps, 250/map for landing zones, seed 42), plus
-  systematic downsampling if the total would exceed the 8 MB budget.
-  The heatmap reservoir was halved once (37,982 → 18,991 points) to fit.
-  Stored totals: 18,991 of 1,409,503 cast points; 3,250 of 357,410 projected
+  deterministic random subsampling (seed 42) if the total would exceed
+  the 8 MB budget: a random sample of half the points, re-sorted into
+  canonical order, instead of the old every-second-item stride. The
+  heatmap sample was halved once (37,981 → 18,990 points) to fit.
+  Stored totals: 18,990 of 1,409,503 cast points; 3,250 of 357,410 projected
   landing zones. The reservoir is uniform random, so the per-team/ability
   distribution in the sample follows the original distribution; total vs.
   stored counts are recorded in `meta.json.heatmap_sampling`.
@@ -136,15 +142,30 @@ produces the landing-zone estimates (Section 5.5).
   (100.0%)**, 0 unmatched.
 - Coordinates: 960 heatmap points fell outside map bounds pre-clamp (all
   clamped into 0–1000; output has 0 out-of-range points by construction).
-  No map-bounds mismatches across series.
-- Round-time buckets: distribution `0-20s`: 650,930 · `20-40s`: 192,648 ·
-  `40-60s`: 195,927 · `60s+`: 369,998 · unknown: 0.
-- Operator evidence: 9,523 rounds from inventory snapshots, 4,410 rounds
-  from kill fallback, 8,700 total Operator kills. Cross-game snapshots
-  skipped: 2,168 (one per game — the game-start snapshot arrives before
-  the first round, so Operator-holder evidence from another game's
-  snapshot is ignored rather than attributed to the previous round).
-- Output budget: 7.63 MB total, under the 8 MB cap.
+  No map-bounds mismatches across series. 0 points skipped for invalid
+  coordinates/bounds; 0 supplement records skipped for invalid numerics;
+  514 supplement records skipped for quality=`gap_exceeded`.
+- Input integrity: 0 series failed (all 857 processed); 2 envelope
+  sequence-number gaps in 3,356,168 envelopes checked (0.00006%,
+  counted, not fatal); series 2855902 has no supplement file upstream.
+- Round-time buckets: distribution `0-20s`: 737,423 · `20-40s`: 241,493 ·
+  `40-60s`: 225,330 · `60s+`: 205,257 · unknown: 0. Buckets are timed
+  from the live seriesState game clock for 1,343,935 casts (95.35%) and
+  from the `occurredAt` fallback for 65,568 (4.65%).
+- Operator evidence: 11,577 rounds from inventory snapshots, 2,544 rounds
+  from Operator-damage evidence only, 1 round from kill fallback,
+  8,700 total Operator kills. Cross-game snapshots skipped: 2,168 (one
+  per game — the game-start snapshot arrives before the first round, so
+  Operator-holder evidence from another game's snapshot is ignored rather
+  than attributed to the previous round).
+- Ability rates: numerator and denominator are measured on the same
+  population (round-start agent, attack/defense side); 0 casts excluded
+  for unknown agent or unknown side, and no card frequency exceeds 1.0.
+- Casts without positions: 0 casts lack coordinates and 0 lack map
+  context in this dataset; the non-spatial counters exist and are
+  reported in `meta.json`, but the phenomenon does not occur here.
+- Output budget: 7.65 MB total (8,022,653 bytes), under the 8,388,608-byte
+  hard budget and 22,653 bytes over the 8,000,000-byte soft threshold.
 
 ## 4. Frontend — static, no backend
 
@@ -155,6 +176,23 @@ aggregate JSON files, with automatic per-file fallback to mock data
 `DATA: LIVE — GRID aggregates` when real data is loaded. Maps are original
 schematic SVG drawings (zone-based), not Riot assets. All user-facing text
 is English.
+
+### Accessibility
+
+The demo is accessible without relying on the graphics alone. The heatmap
+and landing-zone map are accompanied by a text alternative ("Map data as
+text") that lists the top heat areas (map-grid centre, cast-point count,
+share) and the top landing zones (ability, ESTIMATE confidence as text, and
+cast-point to estimated-landing coordinates), rebuilt whenever the filters
+change so the text always matches the map. A polite live region announces
+loading and loaded status, while load errors are announced assertively, and
+Operator setup markers differ by shape as well as colour — defense setups
+are circles and attack setups are diamonds, with the same distinction in
+the legend. The Print / Save PDF scout-card flow was verified end to end
+in a real browser: the printed output is a single A4 page containing all
+three insights with their sample sizes (n = X of Y) and the footer source
+line, with nothing clipped or blank, whether or not the browser prints
+backgrounds.
 
 ## 5. How each feature works
 
@@ -215,13 +253,17 @@ from per-round counters by **rule templates, not an LLM**:
   played that agent (not all rounds), and must beat the global baseline for
   that (agent, ability) pair by **≥ 0.15**, so routine abilities (Astra
   placing a star every round) never become "tendencies". Abilities with a
-  baseline above 0.90 are excluded entirely.
+  baseline above 0.90 are excluded entirely. Numerator and denominator are
+  measured on the same population (round-start agent, attack/defense
+  side): casts whose agent or side is unknown at round start are excluded
+  from both, so a frequency can never exceed 1.0. In this dataset 0 casts
+  were excluded and no card exceeds 1.0.
 - Cast sectors use a neutral grid reference (A1–E5) because the data
   carries no site names. The sector marks where the caster stood when
   casting, not where the utility lands — cards say "casts concentrated in
   sector", never "placements".
 - Minimum sample: **n = 5 rounds**; maximum **5 cards per team+map**.
-- Total: 3,801 anti-strat cards across all team+map combinations (of which
+- Total: 3,804 anti-strat cards across all team+map combinations (of which
   946 are cast-sector cards).
 
 ### 5.4 C9 self-scout mode
@@ -242,9 +284,11 @@ frontend draws a dashed line from cast point to estimated landing, a zone
 circle, and an `ESTIMATE <confidence>` label (top 4 by confidence, with
 collision avoidance so labels never stack). Every zone carries a tooltip
 with the ability and its confidence, and the panel states plainly that
-these are estimates, not measured positions. Map-based smokes, walls,
-drones, straight/moving projectiles, and teleports are NOT modelled (full
-list in `pipeline/landing.py`). See caveat 6.3.
+these are estimates, not measured positions. Confidence is an
+**uncalibrated** score (capped at 0.75) from the distance to the nearest
+bracketing frame, the gap between the frames, and the record quality (see
+caveat 6.3). Map-based smokes, walls, drones, straight/moving projectiles,
+and teleports are NOT modelled (full list in `pipeline/landing.py`).
 
 ### 5.6 Scout card — one-page export
 
@@ -260,35 +304,58 @@ one-page handout without their confidence context.
 These are not footnotes — they are part of the methodology, and the app
 surfaces the same warnings in its UI.
 
-### 6.1 Round-time buckets are estimated (21.1% of rounds)
+### 6.1 Round-time buckets are timed from the live game clock (4.65% fallback)
 
 GRID provides no reliable per-event round time (`gameClock` jumps and is
 sometimes negative), so buckets (`0-20s` / `20-40s` / `40-60s` / `60s+`)
-are computed from envelope `occurredAt` relative to the round-proper start
-— the end of freezetime when that event looks sane (20–45 seconds after the
-round started), otherwise round start + 30 seconds. **9,069 freezetime-end
-events (21.1% of 43,032 rounds) were rejected as outside the 20–45 s
-window and fell back to the +30 s estimate.** `occurredAt` is also sometimes
-delayed (observed: a round-1 freezetime-end in series 2841238 delayed 131
-seconds), so a small fraction of points may land in the wrong bucket.
-Casts during the buy phase count as `0-20s`.
+are timed from the **live seriesState game clock** on each cast event when
+usable: the clock is a countdown from 100 in the round, 30 in the buy
+phase, and 45 after the spike is planted, so elapsed time is derived from
+the countdown and the phase (tracked from `game-set-gameClock` events).
+**1,343,935 of 1,409,503 casts (95.35%) are timed from the clock; 65,568
+(4.65%) fall back to envelope `occurredAt` relative to the round-proper
+start** (the end of freezetime when that event looks sane (20–45 seconds
+after the round started), otherwise round start + 30 seconds. The fallback
+triggers when the clock reads 0 (stale, 50,635 casts) or the phase is
+unknown (14,933 casts); the clock was never missing or invalid in this
+dataset. Before this change, buckets were estimated from `occurredAt` for
+every cast, and 9,069 freezetime-end events (21.1% of 43,032 rounds) were
+rejected as outside the 20–45 s window: the clock method corrects the
+systematic error that caused: the old distribution put 369,998 casts in
+`60s+` (many of them actually cast in the first 20 seconds of rounds whose
+freezetime-end arrived minutes late), the new distribution puts 205,257
+there and 737,423 in `0-20s`. `occurredAt` is also sometimes delayed
+(observed: a round-1 freezetime-end in series 2841238 delayed 131
+seconds), so a small fraction of fallback-bucket points may land in the
+wrong bucket. Casts during the buy phase count as `0-20s`.
 
-### 6.2 Operator ownership: 31.7% of rounds rest on kill evidence alone
+### 6.2 Operator ownership: 1 round in 14,122 rests on kill evidence alone
 
 Primary evidence is inventory snapshots at round start/end plus pickups.
-When no snapshot exists, an Operator kill is used as fallback evidence
-that the player held the weapon that round. **4,410 of 13,933 Operator
-rounds (31.7%) are evidenced by a kill only.** Those rounds are real —
-a kill with the Operator proves possession — but the fallback cannot see
-rounds where a player held the Operator and got no kill, so Operator
-presence is, if anything, *under*counted in the fallback cases.
+A second tier comes from `player-damaged-player` events: Operator damage
+dealt in a round proves the player held the weapon that round, even with
+no kill. Only when neither snapshot nor damage exists is an Operator kill
+used as fallback evidence. **11,577 of 14,122 Operator rounds (82.0%) are
+evidenced by an inventory snapshot, 2,544 (18.0%) by Operator damage only,
+and 1 round (0.007%) by a kill only**, down from 4,410 of 13,933 rounds
+(31.7%) on kill evidence alone before the damage tier, and 189 Operator
+rounds are newly visible that the old method missed entirely. The fallback
+cannot see rounds where a player held the Operator and got no kill and
+dealt no damage, so Operator presence is, if anything, *under*counted in
+the fallback cases.
 
 ### 6.3 Landing zones are ballistic ESTIMATES (confidence ≤ 0.75)
 
 GRID does not publish per-ability projectile speeds, so the projection uses
 nominal speeds per ability class plus the assumptions in Section 5.5.
-Confidence is therefore **capped at 0.75** (highest confidence observed in
-the data: exactly 0.75), every item carries a `method` label explaining the
+Confidence is therefore **uncalibrated** and **capped at 0.75**: it starts
+at 0.35 and adds up to 0.25 from how close the cast is to the nearest
+bracketing supplement frame (equidistant from either frame scores the
+same; the old position-based weight did not), up to 0.10 for a clean
+record, and 0.05 when a frame after the cast exists; wide frame gaps
+reduce the distance term. In this dataset the mean confidence is 0.624
+(median 0.63, 90th percentile 0.73) and 127 of 3,250 stored zones sit at
+the 0.75 cap. Every item carries a `method` label explaining the
 assumptions, and the UI always renders the word ESTIMATE next to the
 confidence. 5,415 projected points fell outside map bounds pre-clamp (5,390
 estimated landings clamped). Treat landing zones as "where this throw
@@ -304,10 +371,22 @@ bug: the data genuinely has nothing there.
 
 ### 6.5 Sampling and other limits
 
-- Only a per-map reservoir sample of cast points is stored (18,991 of
+- Only a per-map reservoir sample of cast points is stored (18,990 of
   1,409,503) to keep the app fast and under the 8 MB budget. Counts shown in
   the UI are counts *within the stored sample*, and the evidence line says
-  so.
+  so. When the total would exceed the budget, the sample is halved by
+  deterministic random subsampling (seed 42), not by taking every second
+  item: 8,390 of the 18,990 stored points are also in the previous
+  release's sample, the rest differ by design.
+- **Input integrity**: every input file is validated before it is trusted:
+  truncated zstd frames, truncated final records, malformed JSON, NaN /
+  Infinity, and non-object records all fail the series explicitly (the run
+  exits non-zero and names the file). 331 of 857 series files omit the
+  trailing newline on their last record; those records are complete JSON
+  in complete frames, so they are accepted, not rejected. 2 envelope
+  sequence-number gaps were found in 3,356,168 envelopes (0.00006%).
+  A run that fails any series keeps its checkpoint so it can be resumed
+  after the inputs are fixed.
 - **One series has no ability supplement upstream.** Series 2855902 (Game
   Changers Pacific 2025) has no supplement file in the starter repo and an
   empty `ability_supplement` field in `series.csv`; its events are
@@ -321,27 +400,34 @@ bug: the data genuinely has nothing there.
   (without suffix) take precedence when available.
 - Anti-strat responses are rule templates, not a language model — they
   cover common patterns well and novel ones not at all.
-- The Print / Save PDF flow is wired to `window.print()` and has not been
-  exercised end-to-end in a real browser print dialog.
+- The Print / Save PDF flow was verified end to end in a real browser
+  (6 Dec 2026): the printed output is a single A4 page with all three
+  insights, their sample sizes, and the footer source line.
 
 ## 7. Testing
 
-- **jsdom end-to-end smoke test: 30/30 assertions passed** (6 Dec 2026):
-  app loads with 0 JS errors, real coverage header (857 / 2,168 / 43,032),
-  LIVE badge, team/map filters (160 teams, 13 maps), heatmap render with
-  evidence line (20 blobs, n = 22 cast points for Sentinels/Ascent),
-  Operator profiler KPIs + observed-ownership bars, 5 anti-strat cards
-  for Sentinels/Ascent, self-scout toggle (9 cards for C9/Ascent),
-  map switching incl. the Summit empty state, numbers mode, 0 JS errors
-  after all interactions. Full list in `docs/TESTING.md`. The smoke test
-  derives its expected coverage numbers from `meta.json`, so it stays
-  valid when the aggregates are regenerated.
-- **Pipeline tests: 12/12 passed** (6 Dec 2026, incl. 7 new tests for the
-  team-scoped Operator profiles, cross-game snapshot validation, card
-  numerator/denominator, and the 857-series selection) plus **frontend
-  tests: 8/8 passed** (incl. team-switch stale-profile, landing-zone
-  overlay, and new/old schema wording tests).
-- **Playwright visual verification: 14/14 checks passed** (6 Dec 2026):
+- **jsdom end-to-end smoke test: 30/30 assertions passed** (6 Dec 2026,
+  re-run against the regenerated aggregates): app loads with 0 JS errors,
+  real coverage header (857 / 2,168 / 43,032), LIVE badge, team/map
+  filters (160 teams, 13 maps), heatmap render with evidence line
+  (24 blobs, n = 28 cast points for Sentinels/Ascent), Operator profiler
+  KPIs + observed-ownership bars, 5 anti-strat cards for Sentinels/Ascent,
+  self-scout toggle (9 cards for C9/Ascent), map switching incl. the Summit
+  empty state, numbers mode, 0 JS errors after all interactions. Full list
+  in `docs/TESTING.md`. The smoke test derives its expected coverage
+  numbers from `meta.json`, so it stays valid when the aggregates are
+  regenerated.
+- **Pipeline tests: 58/58 passed, plus 8 subtests** (6 Dec 2026, after the
+  Phase 2 changes: recalibrated landing-zone confidence, unified
+  rate populations, deterministic random subsampling, input-integrity
+  validation, non-spatial cast counters, live-clock round-time buckets,
+  Operator damage evidence, checkpoint/resume) plus **frontend tests:
+  11/11 passed** (incl. team-switch stale-profile, landing-zone overlay,
+  new/old schema wording, and accessibility tests). The frontend (11/11),
+  Playwright (14/14), and jsdom smoke (30/30) numbers were all re-run
+  against the regenerated aggregates.
+- **Playwright visual verification: 14/14 checks passed** (6 Dec 2026,
+  re-run against the regenerated aggregates):
   hero wordmark + live stats (857 / 2,168 / 43,032 / 3,494,416), LIVE
   badge, zero horizontal overflow at desktop 1280px and mobile 390px,
   ESTIMATE labels visible, no non-English UI text, 13 maps in filter,

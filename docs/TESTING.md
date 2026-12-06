@@ -109,6 +109,103 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
 - **GitHub Pages live**: Pages build `built`; the live URL serves the app
   with real data (DATA: LIVE badge, hero stats 857/2,168/43,032/3,494,416).
 
-## Not yet verified in this VM
-- **Print / Save PDF flow**: button wired to `window.print()`; not
-  exercised end-to-end.
+## Test results — 6 Dec 2026 (~17:00 WIB, frontend worker — Phase 2 items 6 + 7)
+
+### 6. Demo accessibility (Junie frontend findings #5, #6) ✅
+- **Text alternative for the heatmap + landing zones** (`#map-text-alt`,
+  in the heatmap aside under "Map data as text"): a summary line
+  (`n = X` cast points, `Y` landing zones estimated) plus two tables —
+  "Top heat areas" (grid centre, cast points, share; top 5 bins of the
+  same 50-unit binning the graphic uses) and "Top landing zones"
+  (ability, ESTIMATE confidence as text, cast point → estimated landing
+  coordinates; top 5 by confidence). Rebuilt on every `renderHeatmap()`,
+  so it always matches the active filters; zones follow team + map only,
+  heat areas follow all filters; with landing zones toggled off the
+  section says so instead of going silent.
+- **Live regions** (`#status-live`, `role="status"` / `aria-live="polite"`;
+  `#error-live`, `role="alert"` / `aria-live="assertive"`, both
+  visually hidden): `init()` announces "Loading scouting aggregates…",
+  then "Scouting data loaded: 857 series, 2,168 games, 43,032 rounds."
+  on success; fatal load failures announce "Error: scouting data could
+  not be loaded. …" assertively; partial per-file failures announce a
+  warning politely.
+- **Operator markers differ by shape as well as colour**: defense setups
+  stay circles, attack setups are now diamonds (`<polygon>`), each
+  carrying `data-marker-shape="circle|diamond"` and a
+  `<title>Operator setup — defense|attack side</title>`; the legend
+  mirrors the shapes ("Defense setups (circle)" / "Attack setups
+  (diamond)", diamond swatch via `rotate(45deg)`).
+- **Haven ESTIMATE-label clipping fixed** (pre-existing nit since v1):
+  on-map ESTIMATE labels are centre-anchored text, so a zone at
+  est_x ≈ 936 had its label running past the SVG edge. Label x is now
+  clamped to [78, 922] (same clamp for the ability sub-label and the
+  collision box). Verified live on Haven: "ESTIMATE 62%" renders at
+  x=922 with its right edge 10px inside the SVG; the left-edge
+  "ESTIMATE 67%" (est_x 14.1) is clamped to x=78 and fully visible too.
+- **Frontend tests 11/11** (`node --test frontend.test.js`, 3 new):
+  text table lists heat areas + zones and updates when the player
+  filter narrows (n = 3 → n = 1; zones unchanged) and when landing
+  zones are toggled off; right-edge label x clamped to 922; live region
+  announces loaded status (series count derived from `meta.json`) and
+  fatal errors assertively; markers carry `data-marker-shape`,
+  `<polygon>` for attack, and `<title>` per side.
+
+### 7. Print / Save PDF scout-card flow — verified end to end ✅
+One-off Playwright script `/tmp/sightline-print/verify-print.js`
+(local server over `docs/`, Chromium headless): the Print button calls
+`window.print()` (stubbed + clicked, confirmed); with print media
+emulated, hero / filters / heatmap / operator / anti-strat panels are
+all `display: none` and only the scout panel shows; `page.pdf`
+(A4, 14mm margins) rendered **1 page** in both variants —
+`printBackground: true` and `false` (the browser default).
+- **PDF content (both variants, confirmed by `pdftotext` + visual
+  inspection at 300 dpi)**: header "SIGHTLINE — SCOUT CARD — vs
+  Sentinels · Ascent", all 3 insights complete with evidence
+  (`n=34 of 48 · 71%`, `n=33 of 108 · 31%`, `n=19 of 19 · 100%`),
+  footer source line ("Source: 857 series · 2168 games · 43032 rounds
+  of GRID data · aggregates 6 Dec 2026, 09:27 UTC · SIGHTLINE /
+  Cloud9 x JetBrains Hackathon 2026"). Nothing clipped or blank, no
+  page-break splits (each insight has `break-inside: avoid`), 0 console
+  / page errors.
+- **Print CSS fix made before this verification** (`@media print`):
+  the numbered badges were white text on a gradient, so with
+  backgrounds off (browser default) the numerals vanished. In print
+  they are now dark numerals in a dark ring (transparent background,
+  `2px solid #101828`), readable with or without background printing —
+  verified identical in both PDF variants. Also added `@page { size: A4;
+  margin: 14mm; }`, hid the scout panel-head in print, and let the
+  evidence tag wrap (`white-space: normal`) so a long `n = X of Y`
+  line can never push past the page edge.
+- **Script pitfall found during verification**: `page.pdf()` honours
+  the emulated media type — calling `emulateMedia({ media: 'screen' })`
+  before `page.pdf()` makes the PDF render with the screen stylesheet
+  (the whole 6-page app). The first run produced exactly that (6 pages:
+  hero, filters, heatmap, …); the script now generates the PDFs while
+  still emulating print media, and the second run produced the clean
+  1-page card. Reproduce with:
+  `node /tmp/sightline-print/verify-print.js http://127.0.0.1:8901/ /tmp/sightline-print`
+  (serve `docs/` first, e.g. `python3 -m http.server 8901`).
+
+### 5d. Re-run after Phase 2 items 6 + 7 (6 Dec 2026, same 857-series data) ✅
+- Frontend tests **11/11** (3 new accessibility tests, §6 above)
+- jsdom smoke test **30/30**, no assertion changes
+- Playwright `verify-upgrade.js` **14/14** (desktop 1280 + mobile 390,
+  hero stats 857 / 2,168 / 43,032 / 3,494,416, zero console/page errors)
+- Indonesian-language scan over `docs/` (excluding `data/`) — 0 markers
+  (only false positives: English "per" in "per file" / "per-round" /
+  "per-section")
+
+### 5e. Re-run after Phase 2 pipeline regeneration (6 Dec 2026, new aggregates) ✅
+- Pipeline tests **58/58, plus 8 subtests** (venv pytest)
+- Frontend tests **11/11**, re-run against the regenerated data
+- jsdom smoke test **30/30**, no assertion changes (evidence line now
+  24 blobs, n = 28 cast points for Sentinels/Ascent — derived from
+  `meta.json`, not hardcoded)
+- Playwright `verify-upgrade.js` **14/14**, re-run locally against the
+  regenerated data (desktop 1280 + mobile 390, hero stats
+  857 / 2,168 / 43,032 / 3,494,416, zero console/page errors;
+  ESTIMATE labels now 69% / 72% / 72% after the confidence recalibration)
+- Data integrity on the regenerated aggregates: 0 non-ballistic
+  landing-zone points, 0 out-of-range heatmap points (18,990 checked),
+  `VALIDATION.md` byte counts match the actual files exactly,
+  Indonesian-marker grep over `docs/` (excluding `data/`) — 0

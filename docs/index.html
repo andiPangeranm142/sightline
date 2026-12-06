@@ -37,6 +37,11 @@
   </div>
 </header>
 
+<!-- ============ STATUS ANNOUNCEMENTS (screen readers) ============ -->
+<!-- Polite region: loading / loaded status. Assertive region: errors. -->
+<div id="status-live" class="visually-hidden" role="status" aria-live="polite"></div>
+<div id="error-live" class="visually-hidden" role="alert" aria-live="assertive"></div>
+
 <!-- ============ LOADING / ERROR STATES ============ -->
 <div id="loading-state" class="state-panel">
   <div class="spinner" aria-hidden="true"></div>
@@ -148,7 +153,7 @@
     <div class="heatmap-layout">
       <div class="map-wrap">
         <div class="map-frame">
-          <svg id="heatmap-svg" viewBox="0 0 1000 1000" role="img" aria-label="Schematic map with ability cast-point heatmap"></svg>
+          <svg id="heatmap-svg" viewBox="0 0 1000 1000" role="img" aria-label="Schematic map with ability cast-point heatmap. A text version of the same data follows below the map."></svg>
           <div id="heatmap-empty" class="map-empty" hidden>
             <p>No cast points match these filters.</p>
             <p class="muted">Loosen the filters (player / ability / round time) or pick another team/map.</p>
@@ -169,6 +174,10 @@
         <p class="muted small">Landing zones come from a simple ballistic projection
           (position + aim direction + velocity from the ability supplement) and are ALWAYS marked
           <strong>ESTIMATE</strong> with a confidence score — not measured positions.</p>
+        <h3>Map data as text</h3>
+        <p class="muted small">Text version of the map above — the same cast points and
+          landing-zone estimates, readable without the graphic. Updates with the filters.</p>
+        <div id="map-text-alt"></div>
       </aside>
     </div>
   </section>
@@ -189,8 +198,8 @@
             <svg id="operator-svg" viewBox="0 0 1000 1000" role="img" aria-label="Operator setup map"></svg>
           </div>
           <div class="map-legend">
-            <span><i class="legend-dot legend-dot--def"></i> Defense setups</span>
-            <span><i class="legend-dot legend-dot--atk"></i> Attack setups</span>
+            <span><i class="legend-dot legend-dot--def" aria-hidden="true"></i> Defense setups (circle)</span>
+            <span><i class="legend-dot legend-dot--atk" aria-hidden="true"></i> Attack setups (diamond)</span>
           </div>
         </div>
         <div class="op-side">

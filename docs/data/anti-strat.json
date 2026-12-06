@@ -9522,22 +9522,22 @@
   {
     "team_id": "53005",
     "map": "Haven",
+    "tendency": "Operator in 32% of defense rounds",
+    "n": 61,
+    "numerator": 61,
+    "denominator": 192,
+    "frequency": 0.318,
+    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
+  },
+  {
+    "team_id": "53005",
+    "map": "Haven",
     "tendency": "Yoru uses Fakeout in 72% of attack rounds",
     "n": 60,
     "numerator": 60,
     "denominator": 83,
     "frequency": 0.723,
     "response": "Vary tempo and routes; don't repeat the same pattern two rounds in a row."
-  },
-  {
-    "team_id": "53005",
-    "map": "Haven",
-    "tendency": "Operator in 31% of defense rounds",
-    "n": 60,
-    "numerator": 60,
-    "denominator": 192,
-    "frequency": 0.312,
-    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
     "team_id": "53005",
@@ -10412,21 +10412,21 @@
   {
     "team_id": "53372",
     "map": "Corrode",
-    "tendency": "Operator in 52% of defense rounds",
-    "n": 16,
-    "numerator": 16,
-    "denominator": 31,
-    "frequency": 0.516,
+    "tendency": "Operator in 47% of attack rounds",
+    "n": 17,
+    "numerator": 17,
+    "denominator": 36,
+    "frequency": 0.472,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
     "team_id": "53372",
     "map": "Corrode",
-    "tendency": "Operator in 44% of attack rounds",
+    "tendency": "Operator in 52% of defense rounds",
     "n": 16,
     "numerator": 16,
-    "denominator": 36,
-    "frequency": 0.444,
+    "denominator": 31,
+    "frequency": 0.516,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -11822,11 +11822,11 @@
   {
     "team_id": "53638",
     "map": "Breeze",
-    "tendency": "Operator in 38% of defense rounds",
-    "n": 25,
-    "numerator": 25,
+    "tendency": "Operator in 39% of defense rounds",
+    "n": 26,
+    "numerator": 26,
     "denominator": 66,
-    "frequency": 0.379,
+    "frequency": 0.394,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -12812,11 +12812,11 @@
   {
     "team_id": "53866",
     "map": "Ascent",
-    "tendency": "Operator in 45% of defense rounds",
-    "n": 22,
-    "numerator": 22,
+    "tendency": "Operator in 47% of defense rounds",
+    "n": 23,
+    "numerator": 23,
     "denominator": 49,
-    "frequency": 0.449,
+    "frequency": 0.469,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -15332,11 +15332,11 @@
   {
     "team_id": "54594",
     "map": "Haven",
-    "tendency": "Operator in 30% of defense rounds",
-    "n": 43,
-    "numerator": 43,
+    "tendency": "Operator in 31% of defense rounds",
+    "n": 44,
+    "numerator": 44,
     "denominator": 142,
-    "frequency": 0.303,
+    "frequency": 0.31,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -15412,22 +15412,22 @@
   {
     "team_id": "54594",
     "map": "Lotus",
+    "tendency": "Operator in 43% of defense rounds",
+    "n": 56,
+    "numerator": 56,
+    "denominator": 131,
+    "frequency": 0.427,
+    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
+  },
+  {
+    "team_id": "54594",
+    "map": "Lotus",
     "tendency": "Neon uses Fast Lane in 73% of attack rounds",
     "n": 55,
     "numerator": 55,
     "denominator": 75,
     "frequency": 0.733,
     "response": "Prepare counter-smoke/flash for the execute; don't commit blind into smoke."
-  },
-  {
-    "team_id": "54594",
-    "map": "Lotus",
-    "tendency": "Operator in 42% of defense rounds",
-    "n": 55,
-    "numerator": 55,
-    "denominator": 131,
-    "frequency": 0.42,
-    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
     "team_id": "54594",
@@ -17762,11 +17762,11 @@
   {
     "team_id": "54802",
     "map": "Icebox",
-    "tendency": "Operator in 46% of defense rounds",
-    "n": 6,
-    "numerator": 6,
+    "tendency": "Operator in 54% of defense rounds",
+    "n": 7,
+    "numerator": 7,
     "denominator": 13,
-    "frequency": 0.462,
+    "frequency": 0.538,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -19392,21 +19392,21 @@
   {
     "team_id": "55258",
     "map": "Bind",
-    "tendency": "Operator in 46% of defense rounds",
-    "n": 25,
-    "numerator": 25,
+    "tendency": "Operator in 48% of defense rounds",
+    "n": 26,
+    "numerator": 26,
     "denominator": 54,
-    "frequency": 0.463,
+    "frequency": 0.481,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
     "team_id": "55258",
     "map": "Bind",
-    "tendency": "Operator in 42% of attack rounds",
-    "n": 24,
-    "numerator": 24,
+    "tendency": "Operator in 44% of attack rounds",
+    "n": 25,
+    "numerator": 25,
     "denominator": 57,
-    "frequency": 0.421,
+    "frequency": 0.439,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -19592,11 +19592,11 @@
   {
     "team_id": "55258",
     "map": "Haven",
-    "tendency": "Operator in 40% of defense rounds",
-    "n": 39,
-    "numerator": 39,
+    "tendency": "Operator in 41% of defense rounds",
+    "n": 40,
+    "numerator": 40,
     "denominator": 97,
-    "frequency": 0.402,
+    "frequency": 0.412,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -19772,11 +19772,11 @@
   {
     "team_id": "55258",
     "map": "Split",
-    "tendency": "Operator in 46% of attack rounds",
-    "n": 32,
-    "numerator": 32,
+    "tendency": "Operator in 47% of attack rounds",
+    "n": 33,
+    "numerator": 33,
     "denominator": 70,
-    "frequency": 0.457,
+    "frequency": 0.471,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -22992,11 +22992,11 @@
   {
     "team_id": "55496",
     "map": "Bind",
-    "tendency": "Operator in 35% of defense rounds",
-    "n": 25,
-    "numerator": 25,
+    "tendency": "Operator in 36% of defense rounds",
+    "n": 26,
+    "numerator": 26,
     "denominator": 72,
-    "frequency": 0.347,
+    "frequency": 0.361,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -23521,6 +23521,16 @@
   },
   {
     "team_id": "55602",
+    "map": "Ascent",
+    "tendency": "Operator in 31% of defense rounds",
+    "n": 8,
+    "numerator": 8,
+    "denominator": 26,
+    "frequency": 0.308,
+    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
+  },
+  {
+    "team_id": "55602",
     "map": "Breeze",
     "tendency": "Jett uses Cloudburst in 100% of attack rounds",
     "n": 8,
@@ -23842,11 +23852,11 @@
   {
     "team_id": "55603",
     "map": "Pearl",
-    "tendency": "Operator in 42% of attack rounds",
-    "n": 5,
-    "numerator": 5,
+    "tendency": "Operator in 50% of attack rounds",
+    "n": 6,
+    "numerator": 6,
     "denominator": 12,
-    "frequency": 0.417,
+    "frequency": 0.5,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -27152,11 +27162,11 @@
   {
     "team_id": "55794",
     "map": "Haven",
-    "tendency": "Operator in 34% of defense rounds",
-    "n": 12,
-    "numerator": 12,
+    "tendency": "Operator in 43% of defense rounds",
+    "n": 15,
+    "numerator": 15,
     "denominator": 35,
-    "frequency": 0.343,
+    "frequency": 0.429,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -28622,6 +28632,16 @@
   {
     "team_id": "56135",
     "map": "Lotus",
+    "tendency": "Operator in 32% of defense rounds",
+    "n": 12,
+    "numerator": 12,
+    "denominator": 37,
+    "frequency": 0.324,
+    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
+  },
+  {
+    "team_id": "56135",
+    "map": "Lotus",
     "tendency": "Vyse uses Razorvine in 92% of defense rounds",
     "n": 11,
     "numerator": 11,
@@ -28722,11 +28742,11 @@
   {
     "team_id": "56135",
     "map": "Split",
-    "tendency": "Operator in 33% of defense rounds",
-    "n": 18,
-    "numerator": 18,
+    "tendency": "Operator in 35% of defense rounds",
+    "n": 19,
+    "numerator": 19,
     "denominator": 54,
-    "frequency": 0.333,
+    "frequency": 0.352,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -29642,11 +29662,11 @@
   {
     "team_id": "56602",
     "map": "Split",
-    "tendency": "Operator in 43% of defense rounds",
-    "n": 40,
-    "numerator": 40,
+    "tendency": "Operator in 45% of defense rounds",
+    "n": 41,
+    "numerator": 41,
     "denominator": 92,
-    "frequency": 0.435,
+    "frequency": 0.446,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
@@ -32751,6 +32771,16 @@
   },
   {
     "team_id": "57051",
+    "map": "Pearl",
+    "tendency": "Operator in 36% of defense rounds",
+    "n": 5,
+    "numerator": 5,
+    "denominator": 14,
+    "frequency": 0.357,
+    "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
+  },
+  {
+    "team_id": "57051",
     "map": "Split",
     "tendency": "Raze uses Paint Shells in 89% of rounds",
     "n": 39,
@@ -32902,11 +32932,11 @@
   {
     "team_id": "57052",
     "map": "Fracture",
-    "tendency": "Operator in 32% of attack rounds",
-    "n": 6,
-    "numerator": 6,
+    "tendency": "Operator in 37% of attack rounds",
+    "n": 7,
+    "numerator": 7,
     "denominator": 19,
-    "frequency": 0.316,
+    "frequency": 0.368,
     "response": "Smoke the Operator angle and peek in pairs; save a flash for the second re-peek."
   },
   {
