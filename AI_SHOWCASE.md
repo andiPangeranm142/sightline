@@ -5,8 +5,8 @@
 ## What SIGHTLINE is
 
 SIGHTLINE is a VALORANT tactical scouting console built for the Cloud9 x
-JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It turns 337 pro
-matches of GRID data into opponent utility heatmaps, Operator sniper
+JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). It turns the full
+857-series GRID starter set into opponent utility heatmaps, Operator sniper
 profiles, and one-click anti-strat plans.
 
 ## Who built what (honest split)
@@ -16,7 +16,7 @@ profiles, and one-click anti-strat plans.
 | App design, data pipeline (`pipeline/`), frontend (`docs/`), tests, demo deployment | A Muse coding agent (the author's AI assistant, "forza") |
 | Project rules for the AI tools (`.junie/guidelines.md`) | Written for Junie before the build, committed 23 Nov 2026 |
 | Junie CLI setup, auth, and BYOK model profile | Set up and verified working 23 Nov 2026 (see below) |
-| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; the 23 Nov OpenRouter quota block is gone). Reports in `.junie/reviews/` (16 pipeline + 8 frontend findings); fixes applied and aggregates regenerated. |
+| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; the 23 Nov OpenRouter quota block is gone). Reports in `.junie/reviews/` (16 pipeline + 8 frontend findings); fixes applied and aggregates regenerated. **Follow-up 6 Dec 2026:** the open High findings were fixed — Operator profiles keyed per team (a player on several teams gets one profile per team), cross-game snapshot validation, explicit numerator/denominator on every card, honest Operator labels (observed ownership, not "buy-rate") — and aggregates regenerated over the full 857-series starter set. Tests green after the regeneration (pipeline 12/12, frontend 8/8, jsdom 30/30, Playwright 14/14). |
 | JetBrains Air repository indexing | **Blocked in this VM** — `jbcontext` 0.9.22 is installed and the browser OAuth authorization succeeded (23 Nov 2026), but the CLI login fails: jbcontext's HTTP client cannot CONNECT through this VM's egress proxy (its own log: "Failed to parse CONNECT response: unexpected EOF"), and no direct egress exists. The `--token` manual-auth path is unverified. Air is a nice-to-have; the JetBrains tool requirement is met by Junie. |
 
 **Junie did not build this app.** The app was built by the Muse agent; Junie's

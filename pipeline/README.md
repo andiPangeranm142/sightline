@@ -15,7 +15,7 @@ python pipeline/aggregate.py [--limit N] [--heatmap-cap N] [--landing-cap N]
 - `--limit N`: process only the first N series (for testing).
 - Output: `docs/data/{meta,heatmaps,operators,anti-strat,self-scout,landing-zones}.json`
   + `pipeline/VALIDATION.md` (validation numbers from the latest run).
-- Full run (337 series): ≈20 minutes on this VM.
+- Full run (857 series): ≈65 minutes on this VM.
 
 ## Getting the raw data (DO NOT git clone the starter repo)
 
@@ -32,8 +32,8 @@ curl -o $STL_DATA_DIR/meta/teams.csv $BASE/meta/teams.csv   # + players/games/ro
 ```
 
 Selected series list: `pipeline/selected_series.csv` + rationale in
-`pipeline/SELECTION.md` (337 series: VCT Americas + Game Changers NA &
-Championship + Masters Toronto). **Raw data is NEVER committed**
+`pipeline/SELECTION.md` (all 857 series: VCT Americas + every Game
+Changers region + Championship + Masters Toronto). **Raw data is NEVER committed**
 (`.gitignore` excludes `*.zst`/`*.jsonl`); only JSON aggregates may
 enter the repo.
 
@@ -48,7 +48,7 @@ All coordinates are normalized to **0–1000** from `map.bounds` in the data
 |---|---|
 | `meta.json` | `{generated_at, series_count, games_count, rounds_count, events_processed, teams: [{id, name}], players: [{id, name, team_id}], maps: [{name, bounds}], series_ids, heatmap_sampling, ...}` |
 | `heatmaps.json` | Array of cast points `{map, team_id, player_id, agent, ability, side, x, y, round_time_bucket}`. `side`: `attack`/`defense`. Buckets: `0-20s`/`20-40s`/`40-60s`/`60s+`/`unknown`. |
-| `operators.json` | Array per player `{player_id, player_name, team_id, maps: {map: {rounds_with_operator, operator_kills, buy_rate_by_round: {round_number: rate}, setup_positions: [{x, y, side}]}}}`. |
+| `operators.json` | Array with one profile per (team, player) `{player_id, player_name, team_id, maps: {map: {rounds_played, rounds_with_operator, operator_kills, observed_ownership_by_round: {round_number: rate}, setup_positions: [{x, y, side}]}}}` — a player who changed teams gets one profile per team. |
 | `anti-strat.json` | Array `{team_id, map, tendency, n, frequency, response}` — responses from rule templates, not an LLM. |
 | `self-scout.json` | Same format, Cloud9 (`79`) + Cloud9 GC (`3429`) only. |
 | `landing-zones.json` | Array `{map, team_id, player_id, ability, cast_x, cast_y, est_x, est_y, confidence, method}` — **ESTIMATES** (see caveats). |
@@ -98,9 +98,15 @@ All coordinates are normalized to **0–1000** from `map.bounds` in the data
    inventory snapshots at `game-started-round`/`game-ended-round` +
    `player-pickedUp-item` (id `operator`). Operator kills are used as
    fallback evidence when no snapshot exists (fallback round counts are
-   recorded in `VALIDATION.md`). `buy_rate_by_round[round_number]` = share
-   of games in which the player held the Operator on that round number on
-   that map.
+   recorded in `VALIDATION.md`). `observed_ownership_by_round[round_number]`
+   = share of games in which the player held the Operator on that round
+   number on that map — it measures observed ownership, not purchases.
+   `rounds_played` is the denominator for `rounds_with_operator` (rounds
+   the player played for that team on that map). Setup positions are
+   reservoir-sampled observations, deduplicated by (x, y, side) within the
+   sampled set. A player who changed teams gets one profile per team, each
+   with that team's own rounds; snapshots from another game are ignored
+   and counted in `VALIDATION.md` as skipped cross-game snapshots.
 4. **Anti-strat cards: ability frequency is measured against rounds in
    which the team played that agent** (not all rounds), and must beat the
    global baseline for the (agent, ability) pair by ≥ 0.15 — so routine

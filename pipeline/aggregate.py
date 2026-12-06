@@ -79,10 +79,11 @@ except ImportError:  # `python pipeline/aggregate.py` from the repo root
 # ---------------------------------------------------------------------------
 
 # Event-name prefixes selected from val/series.csv (see SELECTION.md).
+# Broad prefixes: every row of the 857-row series.csv starts with one of
+# these ("VCT Americas", all "Game Changers" regions, "VALORANT Masters").
 EVENT_PREFIXES = (
-    "VCT Americas",
-    "Game Changers NA",
-    "Game Changers Championship",
+    "VCT",
+    "Game Changers",
     "VALORANT Masters",
 )
 
@@ -321,7 +322,9 @@ class Aggregator:
         # Round denominators.
         self.rounds_team_map: Counter = Counter()       # (team, map) -> rounds
         self.rounds_team_map_side: Counter = Counter()  # (team, map, side) -> rounds
-        self.rounds_player: Counter = Counter()         # (player, map, round_no)
+        # (team, player, map, round_no): rounds the player played for that
+        # team on that map — the denominator for Operator ownership rates.
+        self.rounds_player: Counter = Counter()
 
         # Ability tendencies: rounds with >=1 cast.
         self.cast_rounds: Counter = Counter()      # (team, map, agent, ability, side)
@@ -331,14 +334,22 @@ class Aggregator:
         # generate_cards): rounds a team played an agent on a map+side.
         self.agent_rounds: Counter = Counter()  # (team, map, agent, side)
 
-        # Operator evidence.
-        self.op_rounds: Counter = Counter()        # (player, map) -> rounds w/ Op
-        self.op_rounds_by_no: Counter = Counter()  # (player, map, round_no)
-        self.op_kills: Counter = Counter()         # (player, map) -> kills
+        # Operator evidence. Counters are keyed by (team_id, player_id,
+        # map) — the team as observed at the time of the evidence — so a
+        # player who changes teams gets one profile per team (review
+        # finding #2). The meta registry below keeps the latest team
+        # only; per-team identity lives in these counters.
+        self.op_rounds: Counter = Counter()        # (team, player, map) -> rounds w/ Op
+        self.op_rounds_by_no: Counter = Counter()  # (team, player, map, round_no)
+        self.op_kills: Counter = Counter()         # (team, player, map) -> kills
         self.op_team_rounds: Counter = Counter()   # (team, map, side) -> rounds
         self.op_setup: ReservoirMap = ReservoirMap(SETUP_POSITIONS_CAP)
         self.op_rounds_from_kill_only = 0  # rounds evidenced by kills alone
         self.op_rounds_from_inventory = 0
+        # Snapshots whose Operator-holder evidence was skipped because
+        # the snapshot belonged to a different game than the active
+        # round, or no round was active (cross-game leak guard).
+        self.snapshots_skipped = 0
 
         # Round-time bucket stats (for validation).
         self.bucket_counts: Counter = Counter()
@@ -353,7 +364,13 @@ class Aggregator:
             self.teams[team_id] = name
 
     def register_player(self, player_id: str, name: str, team_id: str) -> None:
-        """Record a player (name + latest team)."""
+        """Record a player (name + latest team).
+
+        The meta registry deliberately keeps only the latest team: it is
+        a name lookup, not evidence. Per-team identity is preserved in
+        the Operator counters, which are keyed by (team_id, player_id,
+        map) with the team as observed at the time of the evidence.
+        """
         if not player_id:
             return
         cur = self.players.get(player_id)
@@ -417,7 +434,7 @@ class SeriesProcessor:
         self.round_casts: set[tuple[str, str, str, str, str]] = set()
         self.round_cells: set[tuple[str, str, str, str]] = set()
         self.round_ability: set[tuple[str, str, str]] = set()
-        self.round_op_holders: dict[str, str] = {}  # player_id -> side
+        self.round_op_holders: dict[str, tuple[str, str]] = {}  # player_id -> (team_id, side)
         self.round_op_teams: set[tuple[str, str]] = set()  # (team, side)
 
     # -- round lifecycle -------------------------------------------------
@@ -433,9 +450,10 @@ class SeriesProcessor:
             agg.ability_rounds[key] += 1
         if self.round_key is not None and self.map_name:
             _, rno = self.round_key
-            for player_id, side in self.round_op_holders.items():
-                agg.op_rounds[(player_id, self.map_name)] += 1
-                agg.op_rounds_by_no[(player_id, self.map_name, rno)] += 1
+            for player_id, (team_id, _side) in self.round_op_holders.items():
+                agg.op_rounds[(team_id, player_id, self.map_name)] += 1
+                agg.op_rounds_by_no[
+                    (team_id, player_id, self.map_name, rno)] += 1
             for team_id, side in self.round_op_teams:
                 agg.op_team_rounds[(team_id, self.map_name, side)] += 1
         self.round_casts.clear()
@@ -448,6 +466,11 @@ class SeriesProcessor:
                      state: dict[str, Any]) -> None:
         """Begin a new round: flush the old one, snapshot the new one."""
         self._flush_round()
+        # A round-start without map info must not inherit the previous
+        # game's map/bounds: clear them first, then apply the new round's
+        # map info below (only when it actually carries a map name).
+        self.map_name = None
+        self.bounds = None
         agg = self.agg
         self.game_id = game_id
         self.round_no = round_no
@@ -482,7 +505,8 @@ class SeriesProcessor:
                         agg.agent_rounds[
                             (team_id, self.map_name, char["name"], side)] += 1
                 if self.map_name:
-                    agg.rounds_player[(player_id, self.map_name, round_no)] += 1
+                    agg.rounds_player[
+                        (team_id, player_id, self.map_name, round_no)] += 1
                 items = (player.get("inventory") or {}).get("items", [])
                 if any(it.get("id") == "operator" for it in items):
                     self._mark_operator_holder(player_id, team_id, side,
@@ -492,7 +516,7 @@ class SeriesProcessor:
                             and self.map_name):
                         nx, ny, _ = normalise_xy(pos["x"], pos["y"],
                                                  self.bounds)
-                        agg.op_setup[(player_id, self.map_name)].add(
+                        agg.op_setup[(team_id, player_id, self.map_name)].add(
                             {"x": nx, "y": ny, "side": side})
 
     def _end_freezetime(self, occurred: Any) -> None:
@@ -507,9 +531,14 @@ class SeriesProcessor:
 
     def _mark_operator_holder(self, player_id: str, team_id: str, side: str,
                               from_inventory: bool) -> None:
-        """Record that a player held an Operator this round."""
+        """Record that a player held an Operator this round.
+
+        The holder is stored with the team as observed here, so the
+        flush attributes the round to that team, not to the player's
+        latest team in the meta registry.
+        """
         if player_id not in self.round_op_holders:
-            self.round_op_holders[player_id] = side
+            self.round_op_holders[player_id] = (team_id, side)
             if from_inventory:
                 self.agg.op_rounds_from_inventory += 1
             else:
@@ -556,9 +585,52 @@ class SeriesProcessor:
                     # those come from round-start snapshots only).
                     # The actor of these events is the game itself; prefer
                     # its id over the (possibly stale) current game id.
+                    # Verified against real data (series 2833629): the
+                    # round actor id IS the game UUID, so the snapshot
+                    # actor id compares directly with self.game_id — no
+                    # prefix stripping needed.
                     gid = (str(actor.get("id", ""))
                            if actor.get("type") == "game"
                            else (self.game_id or str(actor.get("id", ""))))
+                    if (etype == "game-started-gameClock" and gid
+                            and gid != self.game_id):
+                        # A snapshot for a new game arrived before its
+                        # first round-start (observed: the envelope right
+                        # before the new game's first round). Close the
+                        # previous round and drop all stale round context
+                        # so nothing from the old game can leak into it.
+                        self._flush_round()
+                        self.round_key = None
+                        self.round_no = None
+                        self.map_name = None
+                        self.bounds = None
+                        self.round_start = None
+                        self.round_proper_start = None
+                        self.game_id = gid
+                    # Operator-holder evidence only counts for the round
+                    # that is actually active: the snapshot must belong
+                    # to the current game AND a round must be open. For
+                    # game-ended-round the snapshot must also name the
+                    # current round (a late snapshot for an already
+                    # flushed round must not land in the next round).
+                    # Anything else is a cross-game leak: skip the holder
+                    # marking (team/player/agent mapping is still
+                    # registered — game_agents is keyed per game) and
+                    # count the skipped snapshot.
+                    round_matches = True
+                    if etype == "game-ended-round":
+                        for seg in (actor.get("stateDelta") or {}).get(
+                                "segments", []):
+                            if (seg.get("type") == "round"
+                                    and seg.get("sequenceNumber") is not None):
+                                round_matches = (
+                                    int(seg["sequenceNumber"])
+                                    == (self.round_no or -1))
+                    holder_ok = (gid == self.game_id
+                                 and self.round_key is not None
+                                 and round_matches)
+                    if not holder_ok:
+                        agg.snapshots_skipped += 1
                     for team in state.get("teams", []):
                         team_id = str(team.get("id", ""))
                         side = normalise_side(team.get("side"))
@@ -572,8 +644,9 @@ class SeriesProcessor:
                                 self.game_agents[gid][player_id] = char["name"]
                             items = (player.get("inventory") or {}).get(
                                 "items", [])
-                            if any(it.get("id") == "operator"
-                                   for it in items):
+                            if (holder_ok and any(
+                                    it.get("id") == "operator"
+                                    for it in items)):
                                 self._mark_operator_holder(
                                     player_id, team_id, side,
                                     from_inventory=True)
@@ -662,7 +735,7 @@ class SeriesProcessor:
         player_id = str(actor.get("id", ""))
         team_id = str(state.get("teamId", ""))
         side = normalise_side(state.get("side"))
-        agg.op_kills[(player_id, self.map_name)] += int(op_kills)
+        agg.op_kills[(team_id, player_id, self.map_name)] += int(op_kills)
         # Fallback ownership evidence: a kill proves the player held the
         # weapon this round even when no inventory snapshot caught it.
         self._mark_operator_holder(player_id, team_id, side,
@@ -802,48 +875,85 @@ def build_landing_zones(agg: Aggregator) -> list[dict[str, Any]]:
 
 
 def build_operators(agg: Aggregator) -> list[dict[str, Any]]:
-    """Per-player Operator profiles (only players with Op evidence)."""
-    profiles: dict[str, dict[str, Any]] = {}
-    for (player_id, map_name), rounds in agg.op_rounds.items():
-        prof = profiles.setdefault(player_id, {
+    """Per-(team, player) Operator profiles (only players with Op evidence).
+
+    A player who changed teams gets one profile per team, each with that
+    team's own rounds — historical evidence is never attributed to the
+    player's latest team. ``observed_ownership_by_round`` is the share of
+    games in which the player held the Operator on that round number on
+    that map (observed ownership, not purchases); ``rounds_played`` is
+    the denominator for ``rounds_with_operator``. Setup positions are
+    deduplicated by (x, y, side) within the sampled set.
+    """
+
+    def rounds_played(team_id: str, player_id: str,
+                      map_name: str) -> int:
+        """Rounds the player played for that team on that map."""
+        return sum(played for (t, p, m, _r), played
+                   in agg.rounds_player.items()
+                   if t == team_id and p == player_id and m == map_name)
+
+    def ownership_by_round(team_id: str, player_id: str,
+                           map_name: str) -> dict[str, float]:
+        """Per-round-number observed-ownership share for (team, player, map)."""
+        rates: dict[str, float] = {}
+        for (t, p, m, rno), played in agg.rounds_player.items():
+            if t != team_id or p != player_id or m != map_name:
+                continue
+            with_op = agg.op_rounds_by_no.get((t, p, m, rno), 0)
+            rates[str(rno)] = round(with_op / played, 3) if played else 0.0
+        return dict(sorted(rates.items(), key=lambda kv: int(kv[0])))
+
+    def deduped_setups(team_id: str, player_id: str,
+                       map_name: str) -> list[dict[str, Any]]:
+        """Setup positions with duplicate (x, y, side) observations removed."""
+        seen: set[tuple[Any, Any, str]] = set()
+        out: list[dict[str, Any]] = []
+        for pos in agg.op_setup.get(
+                (team_id, player_id, map_name), Reservoir(0)).items:
+            key = (pos["x"], pos["y"], pos["side"])
+            if key not in seen:
+                seen.add(key)
+                out.append(pos)
+        return out
+
+    def map_entry(team_id: str, player_id: str, map_name: str,
+                  rounds_with_op: int, kills: int) -> dict[str, Any]:
+        return {
+            "rounds_played": rounds_played(team_id, player_id, map_name),
+            "rounds_with_operator": rounds_with_op,
+            "operator_kills": kills,
+            "observed_ownership_by_round": ownership_by_round(
+                team_id, player_id, map_name),
+            "setup_positions": deduped_setups(team_id, player_id, map_name),
+        }
+
+    profiles: dict[tuple[str, str], dict[str, Any]] = {}
+    for (team_id, player_id, map_name), rounds in agg.op_rounds.items():
+        prof = profiles.setdefault((team_id, player_id), {
             "player_id": player_id,
             "player_name": agg.players.get(player_id, {}).get("name", player_id),
-            "team_id": agg.players.get(player_id, {}).get("team_id", ""),
+            "team_id": team_id,
             "maps": {},
         })
-        buy_rate: dict[str, float] = {}
-        for (pid, mname, rno), played in agg.rounds_player.items():
-            if pid != player_id or mname != map_name:
-                continue
-            with_op = agg.op_rounds_by_no.get((pid, mname, rno), 0)
-            buy_rate[str(rno)] = round(with_op / played, 3) if played else 0.0
-        prof["maps"][map_name] = {
-            "rounds_with_operator": rounds,
-            "operator_kills": agg.op_kills.get((player_id, map_name), 0),
-            "buy_rate_by_round": dict(sorted(
-                buy_rate.items(), key=lambda kv: int(kv[0]))),
-            "setup_positions": agg.op_setup.get(
-                (player_id, map_name), Reservoir(0)).items,
-        }
+        prof["maps"][map_name] = map_entry(
+            team_id, player_id, map_name, rounds,
+            agg.op_kills.get((team_id, player_id, map_name), 0))
     # Players with Operator kills but no inventory-snapshot round (their
     # rounds are still counted via the kill fallback, so they are already
     # in op_rounds; this is only a safety net for kills without a round).
-    for (player_id, map_name), kills in agg.op_kills.items():
-        if player_id not in profiles or map_name not in profiles[player_id]["maps"]:
-            prof = profiles.setdefault(player_id, {
-                "player_id": player_id,
-                "player_name": agg.players.get(player_id, {}).get(
-                    "name", player_id),
-                "team_id": agg.players.get(player_id, {}).get("team_id", ""),
-                "maps": {},
-            })
-            prof["maps"][map_name] = {
-                "rounds_with_operator": agg.op_rounds.get(
-                    (player_id, map_name), 0),
-                "operator_kills": kills,
-                "buy_rate_by_round": {},
-                "setup_positions": [],
-            }
+    for (team_id, player_id, map_name), kills in agg.op_kills.items():
+        prof = profiles.setdefault((team_id, player_id), {
+            "player_id": player_id,
+            "player_name": agg.players.get(player_id, {}).get(
+                "name", player_id),
+            "team_id": team_id,
+            "maps": {},
+        })
+        if map_name not in prof["maps"]:
+            prof["maps"][map_name] = map_entry(
+                team_id, player_id, map_name,
+                agg.op_rounds.get((team_id, player_id, map_name), 0), kills)
     out = sorted(profiles.values(),
                  key=lambda p: (-sum(m["rounds_with_operator"]
                                      for m in p["maps"].values()),
@@ -892,14 +1002,21 @@ def generate_cards(agg: Aggregator,
 
     cards_by_tm: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    def add(team: str, map_name: str, tendency: str, n: int,
-            frequency: float, response: str) -> None:
+    def add(team: str, map_name: str, tendency: str, numerator: int,
+            denominator: int, response: str) -> None:
+        """Append one card with an explicit numerator/denominator.
+
+        ``n`` is the numerator (positive rounds), NOT the sample size;
+        ``frequency`` is numerator / denominator, rounded to 3 decimals.
+        """
         cards_by_tm[(team, map_name)].append({
             "team_id": team,
             "map": map_name,
             "tendency": tendency,
-            "n": n,
-            "frequency": round(frequency, 3),
+            "n": numerator,
+            "numerator": numerator,
+            "denominator": denominator,
+            "frequency": round(numerator / denominator, 3) if denominator else 0.0,
             "response": response,
         })
 
@@ -929,6 +1046,7 @@ def generate_cards(agg: Aggregator,
             threshold = max(MIN_FREQ_ABILITY, base + 0.15)
             # Prefer a side-specific variant when it clearly dominates.
             best_side, best_freq, best_n = None, 0.0, 0
+            best_side_agent_rounds = 0
             for side in ("attack", "defense"):
                 side_agent_rounds = agg.agent_rounds.get(
                     (team, map_name, agent, side), 0)
@@ -936,19 +1054,22 @@ def generate_cards(agg: Aggregator,
                         and counts[side] >= MIN_ROUNDS_TENDENCY):
                     f = counts[side] / side_agent_rounds
                     if f > best_freq:
-                        best_side, best_freq, best_n = side, f, counts[side]
+                        best_side, best_freq = side, f
+                        best_n = counts[side]
+                        best_side_agent_rounds = side_agent_rounds
             if (best_side is not None and best_freq >= threshold
                     and best_freq >= freq + 0.15):
                 add(team, map_name,
                     f"{pretty_agent(agent)} uses {pretty_ability(ability)} "
                     f"in {round(best_freq * 100)}% of {_side_word(best_side)} rounds",
-                    best_n, best_freq,
+                    best_n, best_side_agent_rounds,
                     RESPONSE_TEMPLATES[ability_category(ability)])
             elif freq >= threshold:
                 add(team, map_name,
                     f"{pretty_agent(agent)} uses {pretty_ability(ability)} "
                     f"in {round(freq * 100)}% of rounds",
-                    n, freq, RESPONSE_TEMPLATES[ability_category(ability)])
+                    n, agent_rounds,
+                    RESPONSE_TEMPLATES[ability_category(ability)])
         # (2) Cast-sector clustering — the sector is where the caster
         # stood when casting (cell_rounds keys on the actor's position),
         # NOT where the utility lands, so the label says "casts".
@@ -964,7 +1085,8 @@ def generate_cards(agg: Aggregator,
                 add(team, map_name,
                     f"{pretty_ability(ability)} casts concentrated in "
                     f"sector {cell} ({round(share * 100)}% of uses)",
-                    n_cell, freq, RESPONSE_TEMPLATES["cast-sector"])
+                    n_cell, rounds_total,
+                    RESPONSE_TEMPLATES["cast-sector"])
         # (3) Team Operator usage per side.
         for side in ("attack", "defense"):
             side_rounds = agg.rounds_team_map_side.get(
@@ -975,7 +1097,7 @@ def generate_cards(agg: Aggregator,
                 add(team, map_name,
                     f"Operator in {round(n_op / side_rounds * 100)}% of "
                     f"{_side_word(side)} rounds",
-                    n_op, n_op / side_rounds,
+                    n_op, side_rounds,
                     RESPONSE_TEMPLATES["operator"])
 
     cards: list[dict[str, Any]] = []
@@ -1089,6 +1211,9 @@ def write_validation_md(path: str, agg: Aggregator,
         f"- Rounds evidenced by Operator kill only (fallback): "
         f"{agg.op_rounds_from_kill_only}",
         f"- Total Operator kills: {sum(agg.op_kills.values())}",
+        f"- Cross-game snapshots skipped (Operator-holder evidence "
+        f"ignored because the snapshot belonged to another game or no "
+        f"round was active): {agg.snapshots_skipped}",
         "",
         "## Output sizes (budget 8 MB total)",
         "",
@@ -1242,7 +1367,7 @@ def main(argv: list[str] | None = None) -> int:
     observed_players: set[str] = set()
     for (team, _m) in agg.rounds_team_map:
         observed_teams.add(team)
-    for (player, _m, _r) in agg.rounds_player:
+    for (_t, player, _m, _r) in agg.rounds_player:
         observed_players.add(player)
     for pts in agg.heatmap_points.values():
         for p in pts.items:

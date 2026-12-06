@@ -95,6 +95,153 @@ test("dynamic names are escaped in generated markup", () => {
   assert.match(document.querySelector("#op-handoff").innerHTML, /&lt;player&gt;.*&lt;team&gt;/);
 });
 
+test("switching teams clears a stale Operator profile and resolves within the active team", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'teamA'; state.map = 'Ascent';
+    state.datasets = {
+      meta: { teams: [
+        { id: 'teamA', name: 'Team A' },
+        { id: 'teamB', name: 'Team B' },
+        { id: 'teamC', name: 'Team C' },
+      ], players: [] },
+      operators: [
+        { team_id: 'teamA', player_id: 'p1', player_name: 'Op One',
+          maps: { Ascent: { rounds_with_operator: 10, operator_kills: 5, rounds_played: 40,
+            observed_ownership_by_round: { '1': 0.5 },
+            setup_positions: [{ x: 100, y: 100, side: 'defense' }] } } },
+        // Same player_id on another team: the lookup must resolve within
+        // the active team, never across teams.
+        { team_id: 'teamB', player_id: 'p1', player_name: 'Op One B',
+          maps: { Ascent: { rounds_with_operator: 7, operator_kills: 3, rounds_played: 20,
+            observed_ownership_by_round: { '1': 0.25 },
+            setup_positions: [{ x: 200, y: 200, side: 'attack' }] } } },
+      ],
+      'anti-strat': [],
+    };
+    renderOperator();
+  `, context);
+  assert.equal(document.querySelector("#operator-empty").hidden, true);
+  assert.equal(document.querySelector("#operator-body").hidden, false);
+  assert.match(document.querySelector("#op-buychart-note").textContent,
+    /held the Operator in 10 of 40 rounds played/);
+
+  // Switch to Team B (same player_id, different profile): Team B's
+  // profile must be shown, not Team A's.
+  vm.runInContext(`
+    state.teamId = 'teamB';
+    syncOperatorPlayer();
+    renderOperator();
+  `, context);
+  assert.equal(document.querySelector("#operator-empty").hidden, true);
+  assert.match(document.querySelector("#op-buychart-note").textContent, /Op One B/);
+  assert.match(document.querySelector("#op-buychart-note").textContent,
+    /held the Operator in 7 of 20 rounds played/);
+
+  // Switch to Team C (no Operator profiles): no stale profile survives.
+  vm.runInContext(`
+    state.teamId = 'teamC';
+    syncOperatorPlayer();
+    renderOperator();
+  `, context);
+  assert.equal(vm.runInContext("state.operatorPlayerId", context), null);
+  assert.equal(document.querySelector("#operator-empty").hidden, false);
+  assert.equal(document.querySelector("#operator-body").hidden, true);
+  assert.match(document.querySelector("#operator-empty").textContent, /Team C/);
+  assert.match(document.querySelector("#operator-player").innerHTML, /no Operator profile/);
+});
+
+test("empty-cast overlay stays hidden while landing zones are visible", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'team'; state.map = 'Ascent'; state.showLanding = true;
+    state.datasets = {
+      meta: { teams: [{ id: 'team', name: 'Team' }], players: [] },
+      heatmaps: [],
+      'landing-zones': [{ map: 'Ascent', team_id: 'team', ability: 'flash-drive',
+        cast_x: 100, cast_y: 100, est_x: 200, est_y: 200, confidence: 0.61 }],
+      operators: [], 'anti-strat': [],
+    };
+    renderHeatmap();
+  `, context);
+  assert.equal(document.querySelector("#heatmap-empty").hidden, true);
+  // With landing zones off and still zero cast points, the overlay returns.
+  vm.runInContext("state.showLanding = false; renderHeatmap();", context);
+  assert.equal(document.querySelector("#heatmap-empty").hidden, false);
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  assert.match(html, /Landing-zone estimates follow team and map only — they are not filtered by player, agent, ability, side, or round time\./);
+});
+
+test("new schema keys render observed-ownership wording and numerator/denominator evidence", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'team'; state.map = 'Ascent';
+    state.datasets = {
+      meta: { teams: [{ id: 'team', name: 'Team' }], players: [] },
+      operators: [{ team_id: 'team', player_id: 'p1', player_name: 'Op One',
+        maps: { Ascent: { rounds_with_operator: 10, operator_kills: 5, rounds_played: 40,
+          observed_ownership_by_round: { '1': 0.5, '2': 0.25 },
+          setup_positions: [
+            { x: 100, y: 100, side: 'defense' },
+            { x: 200, y: 200, side: 'attack' },
+            { x: 300, y: 300, side: 'defense' },
+          ] } } }],
+      'anti-strat': [{ team_id: 'team', map: 'Ascent', tendency: 'T',
+        n: 29, numerator: 29, denominator: 32, frequency: 0.906, response: 'R' }],
+      'self-scout': [],
+    };
+    renderOperator(); renderAntiStrat(); renderScoutCard();
+  `, context);
+  const note = document.querySelector("#op-buychart-note").textContent;
+  assert.match(note, /Observed Operator ownership by round number/);
+  assert.match(note, /held the Operator in 10 of 40 rounds played/);
+  assert.doesNotMatch(note, /buy-rate/);
+  const chart = document.querySelector("#op-buychart").innerHTML;
+  assert.match(chart, /Round 1: 50% observed ownership/);
+  assert.match(chart, /Round 2: 25% observed ownership/);
+  assert.match(document.querySelector("#op-stats").innerHTML, /unique observed setup positions/);
+  assert.match(document.querySelector("#anti-strat-list").innerHTML,
+    /n = 29 of 32 rounds · 91%/);
+  const scout = document.querySelector("#scout-insights").innerHTML;
+  assert.match(scout, /n=29 of 32/);
+  assert.match(scout, /held the Operator for 10 of 40 rounds \(5 kills\) — setups observed in 3 positions \(2 defense, 1 attack\)/);
+  assert.match(scout, /n=10 of 40/);
+});
+
+test("old schema keys fall back to observed-ownership wording and old evidence format", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'team'; state.map = 'Ascent';
+    state.datasets = {
+      meta: { teams: [{ id: 'team', name: 'Team' }], players: [] },
+      operators: [{ team_id: 'team', player_id: 'p1', player_name: 'Op One',
+        maps: { Ascent: { rounds_with_operator: 10, operator_kills: 5,
+          buy_rate_by_round: { '1': 0.5 },
+          setup_positions: [
+            { x: 100, y: 100, side: 'defense' },
+            { x: 200, y: 200, side: 'attack' },
+            { x: 300, y: 300, side: 'defense' },
+          ] } } }],
+      'anti-strat': [{ team_id: 'team', map: 'Ascent', tendency: 'T',
+        n: 29, frequency: 0.906, response: 'R' }],
+      'self-scout': [],
+    };
+    renderOperator(); renderAntiStrat(); renderScoutCard();
+  `, context);
+  const note = document.querySelector("#op-buychart-note").textContent;
+  assert.match(note, /Observed Operator ownership by round number/);
+  assert.match(note, /held the Operator in 10 rounds/);
+  assert.doesNotMatch(note, /of 40 rounds played/);
+  assert.match(document.querySelector("#op-buychart").innerHTML,
+    /Round 1: 50% observed ownership/);
+  assert.match(document.querySelector("#anti-strat-list").innerHTML,
+    /n = 29 rounds · frequency 91%/);
+  const scout = document.querySelector("#scout-insights").innerHTML;
+  assert.match(scout, /carried the Operator for 10 rounds \(5 kills\) — setups observed in 3 positions \(2 defense, 1 attack\)/);
+  assert.match(scout, /n=10/);
+  assert.doesNotMatch(scout, /n=10 of/);
+});
+
 test("successful initialization and filter interactions render real aggregates", async () => {
   const { context, document, buckets } = setup();
   const names = ["meta", "heatmaps", "operators", "anti-strat", "self-scout", "landing-zones"];

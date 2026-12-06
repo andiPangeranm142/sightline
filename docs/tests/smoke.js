@@ -23,6 +23,26 @@ const MIME = {
   ".json": "application/json",
 };
 
+// Expected values are derived from the aggregates on disk, never
+// hardcoded: regenerating the pipeline with more series changes the
+// coverage numbers, the sampled heatmap bins, and the card counts, but
+// the page must still render exactly what the data says.
+const META = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "meta.json"), "utf8"));
+const HEAT = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "heatmaps.json"), "utf8"));
+const ANTI = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "anti-strat.json"), "utf8"));
+const SCOUT = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "self-scout.json"), "utf8"));
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const SENTINELS_ID = (META.teams.find((t) => t.name === "Sentinels") || {}).id;
+const C9_IDS = new Set(META.teams.filter((t) => t.name === "Cloud9" || t.name === "Cloud9 GC").map((t) => t.id));
+// Filtered cast points for the default view (Sentinels / Ascent, all
+// round-time buckets — the app excludes the "unknown" bucket by default).
+const DEFAULT_POINTS = HEAT.filter((p) =>
+  p.map === "Ascent" && p.team_id === SENTINELS_ID
+  && ["0-20s", "20-40s", "40-60s", "60s+"].includes(p.round_time_bucket));
+// Non-empty 20x20 bins (cell 50, last bin index 19) — mirrors binPoints().
+const DEFAULT_BINS = new Set(DEFAULT_POINTS.map((p) =>
+  `${Math.min(19, Math.max(0, Math.floor(p.x / 50)))},${Math.min(19, Math.max(0, Math.floor(p.y / 50)))}`));
+
 function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -94,31 +114,31 @@ async function main() {
   check("3. main visible", $("#app-main").hidden === false);
 
   // ---- 4-7: coverage header + badge ------------------------------------
-  check("4. coverage: 337 series", $("#cov-series").textContent.trim() === "337",
+  check(`4. coverage: ${fmt(META.series_count)} series`, $("#cov-series").textContent.trim() === fmt(META.series_count),
     `got "${$("#cov-series").textContent.trim()}"`);
-  check("5. coverage: 848 games", $("#cov-games").textContent.trim() === "848",
+  check(`5. coverage: ${fmt(META.games_count)} games`, $("#cov-games").textContent.trim() === fmt(META.games_count),
     `got "${$("#cov-games").textContent.trim()}"`);
-  check("6. coverage: 17,435 rounds", $("#cov-rounds").textContent.trim() === "17,435",
+  check(`6. coverage: ${fmt(META.rounds_count)} rounds`, $("#cov-rounds").textContent.trim() === fmt(META.rounds_count),
     `got "${$("#cov-rounds").textContent.trim()}"`);
   check("7. badge DATA: LIVE", $("#data-source-badge").textContent.includes("DATA: LIVE"),
     `got "${$("#data-source-badge").textContent.trim()}"`);
 
   // ---- 8-11: filters ----------------------------------------------------
-  check("8. team filter: 72 teams", $("#filter-team").options.length === 72,
+  check(`8. team filter: ${META.teams.length} teams`, $("#filter-team").options.length === META.teams.length,
     `got ${$("#filter-team").options.length}`);
-  check("9. default team Sentinels (1079)", $("#filter-team").value === "1079",
+  check(`9. default team Sentinels (${SENTINELS_ID})`, $("#filter-team").value === SENTINELS_ID,
     `got "${$("#filter-team").value}"`);
-  check("10. map filter: 13 maps", $("#filter-map").options.length === 13,
+  check(`10. map filter: ${META.maps.length} maps`, $("#filter-map").options.length === META.maps.length,
     `got ${$("#filter-map").options.length}`);
   check("11. default map Ascent", $("#filter-map").value === "Ascent",
     `got "${$("#filter-map").value}"`);
 
   // ---- 12-15: heatmap (Sentinels / Ascent) ------------------------------
   const blobs = $$(".heat-blob", $("#heatmap-svg"));
-  check("12. heatmap renders 33 blobs (Sentinels/Ascent)", blobs.length === 33,
+  check(`12. heatmap renders ${DEFAULT_BINS.size} blobs (Sentinels/Ascent)`, blobs.length === DEFAULT_BINS.size,
     `got ${blobs.length}`);
-  check("13. evidence line shows n = 44 cast points",
-    $("#heatmap-evidence").textContent.includes("n = 44"),
+  check(`13. evidence line shows n = ${fmt(DEFAULT_POINTS.length)} cast points`,
+    $("#heatmap-evidence").textContent.includes(`n = ${fmt(DEFAULT_POINTS.length)}`),
     `got "${$("#heatmap-evidence").textContent.trim().slice(0, 80)}"`);
   check("14. top abilities listed", $("#top-abilities").children.length > 0,
     `got ${$("#top-abilities").children.length}`);
@@ -131,12 +151,13 @@ async function main() {
     $("#operator-empty").hidden === true);
   check("17. operator profiler: 4 KPIs", $$(".kpi", $("#op-stats")).length === 4,
     `got ${$$(".kpi", $("#op-stats")).length}`);
-  check("18. operator buy-rate bars present", $("#op-buychart").children.length > 0,
+  check("18. operator ownership bars present", $("#op-buychart").children.length > 0,
     `got ${$("#op-buychart").children.length}`);
 
   // ---- 19-20: anti-strat + scout card -----------------------------------
-  check("19. anti-strat: 5 cards (Sentinels/Ascent)",
-    $$(".strat-card", $("#anti-strat-list")).length === 5,
+  const senAscentCards = ANTI.filter((c) => c.team_id === SENTINELS_ID && c.map === "Ascent").length;
+  check(`19. anti-strat: ${senAscentCards} cards (Sentinels/Ascent)`,
+    $$(".strat-card", $("#anti-strat-list")).length === senAscentCards,
     `got ${$$(".strat-card", $("#anti-strat-list")).length}`);
   check("20. scout card insights rendered", $("#scout-insights").children.length > 0,
     `got ${$("#scout-insights").children.length}`);
@@ -148,8 +169,9 @@ async function main() {
   check("21. self-scout toggle: title switches",
     $("#anti-strat-title").textContent.startsWith("Self-Scout"),
     `got "${$("#anti-strat-title").textContent}"`);
-  check("22. self-scout: 10 cards (C9/Ascent)",
-    $$(".strat-card", $("#anti-strat-list")).length === 10,
+  const c9AscentCards = SCOUT.filter((c) => C9_IDS.has(c.team_id) && c.map === "Ascent").length;
+  check(`22. self-scout: ${c9AscentCards} cards (C9/Ascent)`,
+    $$(".strat-card", $("#anti-strat-list")).length === c9AscentCards,
     `got ${$$(".strat-card", $("#anti-strat-list")).length}`);
   $("#toggle-selfscout").checked = false;
   fire($("#toggle-selfscout"), "change");
@@ -198,7 +220,7 @@ async function main() {
   // ---- 29-30: final ------------------------------------------------------
   check("29. 0 JS errors after all interactions", jsErrors.length === 0,
     jsErrors.map((e) => String(e && e.message || e)).join(" | "));
-  check("30. coverage: 1,421,082 events", $("#cov-events").textContent.trim() === "1,421,082",
+  check(`30. coverage: ${fmt(META.events_processed)} events`, $("#cov-events").textContent.trim() === fmt(META.events_processed),
     `got "${$("#cov-events").textContent.trim()}"`);
 
   console.log(`\nResult: ${passed}/30 passed, ${failed} failed`);

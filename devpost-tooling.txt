@@ -1,6 +1,6 @@
 SIGHTLINE — Tooling: how JetBrains tools were used
 
-Status as of 24 November 2026. This text describes what actually happened — no more, no less.
+Status as of 6 December 2026 (updated from 24 November 2026). This text describes what actually happened — no more, no less.
 
 HONEST SPLIT: WHO BUILT WHAT
 
@@ -25,6 +25,10 @@ Verified 23 Nov 2026, on the BYOK path: Junie authenticated successfully, listed
 REVIEWS: COMPLETED 24 NOV 2026 ON BUILT-IN MODELS
 
 Junie reviewed the pipeline (aggregation correctness, caveat handling, sampling) and the frontend (correctness, honesty labels, accessibility) on JetBrains built-in models, finishing 24 Nov 2026 01:30 WIB. The reports are in .junie/reviews/: pipeline-2026-11-24.md (16 findings: 5 High, 9 Medium, 2 Low) and frontend-2026-11-24.md (8 findings: 4 High, 4 Medium). Both reports were written by Junie in Indonesian and translated to English afterwards (translation note on each file; content unchanged). Findings acted on: Junie applied small safe fixes itself, then the aggregates were regenerated with the fixed code — the 438 non-ballistic landing-zone points are gone (verified live: 3,250 stored points, 0 non-ballistic), the heatmap binning edge bug is fixed, and anti-strat cards now say "casts concentrated in sector" instead of "placements". All tests re-ran green after the regeneration (jsdom 30/30, Playwright 14/14, pipeline 5/5, frontend 4/4). The remaining findings are documented in the reports as follow-ups and were deliberately not changed this close to submission.
+
+FOLLOW-UP ROUND — 6 DEC 2026: THE OPEN HIGH FINDINGS ARE NOW FIXED
+
+On 6 Dec 2026 the open High findings from Junie's reviews were fixed and the aggregates regenerated over the full 857-series starter set (previously 337 series): Operator profiles are now keyed per team, player and map, so a player who changed teams gets one profile per team (171 players in the data appear on more than one team) and switching teams in the app can never show another team's profile; snapshots from another game can no longer leak Operator-holder evidence into the previous round (2,168 cross-game snapshots skipped, one per game); every anti-strat card now carries an explicit numerator and denominator, so n is never presented as the sample size on its own; and the Operator labels are honest — "observed ownership by round number" instead of "buy-rate" (the metric measures observed ownership, not purchases), setup positions are deduplicated within the sampled set, and the scout-card fallback splits setups by attack/defense side instead of calling all of them defense. The frontend also states on screen that landing-zone estimates follow team and map only and are not filtered by player, agent, ability, side, or round time. The new aggregates (857 series, 2,168 games, 43,032 rounds, 3,494,416 events, 1,409,503 casts, 160 teams, 820 players; 3,801 anti-strat cards, 65 self-scout cards, 856 Operator profiles; supplement join 1,402,915 of 1,402,915, 100.0%) were verified live with 0 non-ballistic landing zones and 0 out-of-range points. Tests after the regeneration: pipeline 12/12 (7 new), frontend 8/8 (4 new), jsdom 30/30, Playwright 14/14. The Medium/Low findings remain documented follow-ups, unchanged.
 
 History: on 23 Nov 2026 the reviews were blocked by the shared OpenRouter free tier: 50 requests per day across all free models and all projects on the key, fully consumed (50 of 50) before Junie's review runs could finish. The AI Ultimate claim removed that blocker entirely — built-in models have no OpenRouter ceiling.
 

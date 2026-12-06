@@ -50,17 +50,19 @@ All assets returned HTTP 200:
 Script: `docs/tests/smoke.js` (committed 24 Nov 2026; previously only at
 `/tmp/jsdom-test/smoke.js`). Run `npm install` once in `docs/tests/`,
 then `node smoke.js` (jsdom 31, page served over HTTP, real aggregates
-loaded). Covered:
+loaded). Expected values are derived from `docs/data/meta.json` at run
+time, so the test stays valid when the aggregates are regenerated. Covered
+(last verified 6 Dec 2026, 857-series aggregates):
 - App loads with 0 JS errors; error state hidden; main visible
-- Coverage header from real meta: 337 series / 848 games / 17,435 rounds
+- Coverage header from real meta: 857 series / 2,168 games / 43,032 rounds
 - Badge: `DATA: LIVE — GRID aggregates`
-- Team filter: 72 teams, default Sentinels (id `1079`); map filter:
+- Team filter: 160 teams, default Sentinels (id `1079`); map filter:
   13 maps, default Ascent
-- Heatmap renders (33 blobs/cells for Sentinels/Ascent); evidence line
-  shows `n = 44 cast points`; top abilities listed; map name label `ASCENT`
-- Operator profiler: body visible, 4 KPIs, buy-rate bars
+- Heatmap renders (20 blobs/cells for Sentinels/Ascent); evidence line
+  shows `n = 22 cast points`; top abilities listed; map name label `ASCENT`
+- Operator profiler: body visible, 4 KPIs, observed-ownership bars
 - Anti-strat: 5 cards for Sentinels/Ascent; scout card insights rendered
-- Self-scout toggle: title switches, 10 cards for C9/Ascent
+- Self-scout toggle: title switches, 9 cards for C9/Ascent
 - Map switch to Haven: label + heatmap re-render
 - Map switch to Summit: generic 2-site fallback (label `SUMMIT`, 7 zones)
 - Numbers mode renders cells; team switch to Cloud9 updates the context chip
@@ -82,6 +84,21 @@ team/map with the most boundary points, 54): 153 → 146 blobs, all
 centres/cells/labels inside 0–1000, 0 JS errors
 (one-off script, not committed: `/tmp/jsdom-test/check-binning.js`).
 
+### 5c. Re-run after 6 Dec 2026 regeneration (857 series + review fixes) — 30/30 ✅
+After the Junie-review High findings were fixed (team-scoped Operator
+profiles, cross-game snapshot validation, explicit card
+numerator/denominator, honest Operator labels) and the aggregates were
+regenerated over the full 857-series starter set (2,168 games, 43,032
+rounds, 3,494,416 events, 1,409,503 casts, 160 teams, 820 players),
+the smoke test re-ran **30/30** with its expectations derived from the
+new `meta.json` (no hardcoded coverage numbers anymore): Sentinels/Ascent
+now shows 20 blobs and `n = 22` cast points (the per-map reservoir is
+shared across all teams, so the expanded dataset changes the sample);
+5 anti-strat cards for Sentinels/Ascent and 9 self-scout cards for
+C9/Ascent. Playwright `verify-upgrade.js` re-ran **14/14** on the same
+data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
+**12/12** (7 new) and frontend tests **8/8** (4 new) also green.
+
 ## Verified in a real browser (23 Nov 2026)
 - **Visual appearance** (SVG heatmap rendering, responsive layout,
   design quality): Playwright suite `~/workspace/cloud9/visual-qa/verify-upgrade.js`
@@ -90,7 +107,7 @@ centres/cells/labels inside 0–1000, 0 JS errors
   zero console/page errors). Re-run 24 Nov 2026 after the aggregate
   regeneration + binning fix: **14/14 again**.
 - **GitHub Pages live**: Pages build `built`; the live URL serves the app
-  with real data (DATA: LIVE badge, hero stats 337/848/17,435/1,421,082).
+  with real data (DATA: LIVE badge, hero stats 857/2,168/43,032/3,494,416).
 
 ## Not yet verified in this VM
 - **Print / Save PDF flow**: button wired to `window.print()`; not

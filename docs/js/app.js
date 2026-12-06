@@ -264,7 +264,13 @@ function resetFilters() {
 
 function syncOperatorPlayer() {
   const ops = (state.datasets.operators || []).filter((o) => o.team_id === state.teamId);
-  if (ops.length && !ops.some((o) => o.player_id === state.operatorPlayerId)) {
+  if (!ops.length) {
+    // No Operator profile on the new team: drop the previous team's
+    // selection instead of letting it survive into the new context.
+    state.operatorPlayerId = null;
+    return;
+  }
+  if (!ops.some((o) => o.player_id === state.operatorPlayerId)) {
     state.operatorPlayerId = ops[0].player_id;
   }
 }
@@ -319,8 +325,15 @@ function binPoints(points, cellSize) {
 function renderHeatmap() {
   const svg = $("#heatmap-svg");
   const points = filteredPoints();
+  // Landing zones follow team + map only (not the cast-point filters), so
+  // the "no cast points" overlay must not cover the map while zones are
+  // visible — hide it whenever zones exist for this team+map.
+  const zones = state.showLanding
+    ? (state.datasets["landing-zones"] || []).filter((z) =>
+      z.map === state.map && z.team_id === state.teamId)
+    : [];
   const empty = $("#heatmap-empty");
-  empty.hidden = points.length > 0;
+  empty.hidden = points.length > 0 || zones.length > 0;
 
   let markup = renderMapBase(state.map, "hm");
 
@@ -365,8 +378,6 @@ function renderHeatmap() {
   // confidence on hover.
   $("#legend-lz").hidden = !state.showLanding;
   if (state.showLanding) {
-    const zones = (state.datasets["landing-zones"] || []).filter((z) =>
-      z.map === state.map && z.team_id === state.teamId);
     const MAX_LABELS = 4;
     const HALF_W = 88, TOP = 22, BOTTOM = 20; // label box around est point
     const placed = [];
@@ -469,12 +480,17 @@ function renderOperator() {
   sel.innerHTML = teamOps.length
     ? teamOps.map((o) => `<option value="${esc(o.player_id)}">${esc(o.player_name)}</option>`).join("")
     : `<option value="">— no Operator profile —</option>`;
-  if (teamOps.length && !teamOps.some((o) => o.player_id === state.operatorPlayerId)) {
+  if (!teamOps.length) {
+    state.operatorPlayerId = null;
+  } else if (!teamOps.some((o) => o.player_id === state.operatorPlayerId)) {
     state.operatorPlayerId = teamOps[0].player_id;
   }
-  sel.value = state.operatorPlayerId;
+  sel.value = state.operatorPlayerId || "";
 
-  const prof = ops.find((o) => o.player_id === state.operatorPlayerId);
+  // Resolve the displayed profile ONLY from the active team's profiles:
+  // the same player_id may exist on more than one team, so a lookup
+  // across all teams can surface the previous team's profile.
+  const prof = teamOps.find((o) => o.player_id === state.operatorPlayerId);
   const empty = $("#operator-empty");
   const body = $("#operator-body");
   if (!prof || !prof.maps[state.map]) {
@@ -511,19 +527,23 @@ function renderOperator() {
     `<div class="kpi"><span class="kpi-num">${fmtNum(m.rounds_with_operator)}</span><span class="kpi-label">rounds with Operator</span></div>`
     + `<div class="kpi"><span class="kpi-num">${fmtNum(m.operator_kills)}</span><span class="kpi-label">Operator kills</span></div>`
     + `<div class="kpi"><span class="kpi-num">${kpr.toFixed(2)}</span><span class="kpi-label">kills / OP round</span></div>`
-    + `<div class="kpi"><span class="kpi-num">${m.setup_positions.length}</span><span class="kpi-label">unique setup positions</span></div>`;
+    + `<div class="kpi"><span class="kpi-num">${m.setup_positions.length}</span><span class="kpi-label">unique observed setup positions</span></div>`;
 
-  // Buy-rate bar chart (rounds 1-24)
-  const rates = m.buy_rate_by_round || {};
+  // Observed-ownership bar chart (rounds 1-24). The per-round values are
+  // the share of games the player held the Operator — observed ownership,
+  // not a purchase ("buy") rate. New key observed_ownership_by_round,
+  // falling back to the old buy_rate_by_round until data is regenerated.
+  const rates = m.observed_ownership_by_round || m.buy_rate_by_round || {};
   const bars = Object.keys(rates).sort((a, b) => Number(a) - Number(b)).map((r) => {
     const v = rates[r];
-    return `<div class="bar-col" title="Round ${r}: ${pct(v)} buy-rate">`
+    return `<div class="bar-col" title="Round ${r}: ${pct(v)} observed ownership">`
       + `<div class="bar" style="height:${Math.round(v * 100)}%"></div>`
       + `<span class="bar-x">${r}</span></div>`;
   }).join("");
   $("#op-buychart").innerHTML = bars;
-  $("#op-buychart-note").textContent =
-    `Operator buy-rate by round number — ${prof.player_name}, ${state.map} (n=${m.rounds_with_operator} rounds with Operator).`;
+  $("#op-buychart-note").textContent = m.rounds_played
+    ? `Observed Operator ownership by round number — ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} of ${m.rounds_played} rounds played).`
+    : `Observed Operator ownership by round number — ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} rounds).`;
 
   // Handoff: Operator ownership across teammates
   const mates = teamOps.filter((o) => o.player_id !== prof.player_id);
@@ -571,15 +591,20 @@ function renderAntiStrat() {
       + `Try another map.</div>`;
     return;
   }
-  list.innerHTML = cards.map((c) => `
+  list.innerHTML = cards.map((c) => {
+    const evidence = (c.numerator != null && c.denominator != null)
+      ? `n = ${fmtNum(c.numerator)} of ${fmtNum(c.denominator)} rounds · ${pct(c.frequency)}`
+      : `n = ${fmtNum(c.n)} rounds · frequency ${pct(c.frequency)}`;
+    return `
     <article class="strat-card">
       <div class="strat-card-head">
         <h3>${esc(c.tendency)}</h3>
         <span class="freq-badge">${pct(c.frequency)}</span>
       </div>
-      <p class="strat-evidence">n = ${fmtNum(c.n)} rounds · frequency ${pct(c.frequency)} · ${esc(c.map)}</p>
+      <p class="strat-evidence">${evidence} · ${esc(c.map)}</p>
       <p class="strat-response"><span class="resp-label">${state.selfScout ? "VARIATION TIP" : "RESPONSE"}</span> ${esc(c.response)}</p>
-    </article>`).join("");
+    </article>`;
+  }).join("");
 }
 
 /* ------------------------------------------------------------------ */
@@ -592,7 +617,12 @@ function topInsights() {
   const cards = (state.datasets["anti-strat"] || []).filter((c) =>
     c.team_id === state.teamId && c.map === state.map);
   for (const c of cards.slice(0, 3)) {
-    insights.push({ text: c.tendency + " — " + c.response, n: c.n, freq: c.frequency });
+    insights.push({
+      text: c.tendency + " — " + c.response,
+      n: (c.numerator != null ? c.numerator : c.n),
+      freq: c.frequency,
+      denominator: (c.denominator != null ? c.denominator : null),
+    });
   }
   // Fill from operator profile if fewer than 3 cards
   if (insights.length < 3) {
@@ -600,10 +630,18 @@ function topInsights() {
     for (const o of ops) {
       const m = o.maps[state.map];
       if (!m) continue;
+      const def = m.setup_positions.filter((s) => s.side === "defense").length;
+      const atk = m.setup_positions.filter((s) => s.side === "attack").length;
+      const total = m.setup_positions.length;
+      const text = m.rounds_played
+        ? `${o.player_name} held the Operator for ${m.rounds_with_operator} of ${m.rounds_played} rounds `
+          + `(${m.operator_kills} kills) — setups observed in ${total} positions (${def} defense, ${atk} attack).`
+        : `${o.player_name} carried the Operator for ${m.rounds_with_operator} rounds `
+          + `(${m.operator_kills} kills) — setups observed in ${total} positions (${def} defense, ${atk} attack).`;
       insights.push({
-        text: `${o.player_name} carried the Operator for ${m.rounds_with_operator} rounds `
-          + `(${m.operator_kills} kills) — defense setups concentrated in ${m.setup_positions.length} positions.`,
+        text,
         n: m.rounds_with_operator, freq: null,
+        denominator: (m.rounds_played != null ? m.rounds_played : null),
       });
       if (insights.length >= 3) break;
     }
@@ -619,7 +657,7 @@ function renderScoutCard() {
   } else {
     el.innerHTML = insights.map((ins, i) =>
       `<li><span class="insight-num">${i + 1}</span><span>${esc(ins.text)} `
-      + `<em class="evidence">n=${fmtNum(ins.n)}${ins.freq !== null ? " · " + pct(ins.freq) : ""}</em></span></li>`).join("");
+      + `<em class="evidence">n=${fmtNum(ins.n)}${ins.denominator ? " of " + fmtNum(ins.denominator) : ""}${ins.freq !== null && ins.freq !== undefined ? " · " + pct(ins.freq) : ""}</em></span></li>`).join("");
   }
   $("#scout-title").textContent =
     `SCOUT CARD — vs ${teamName(state.teamId)} · ${state.map}`;
