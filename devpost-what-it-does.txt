@@ -1,0 +1,7 @@
+SIGHTLINE is a VALORANT tactical scouting console for coaches. It turns the full 857-series GRID starter set into three things: opponent utility heatmaps, Operator sniper profiles, and one-click anti-strat plans.
+
+Pick a team and a map, and the heatmap shows where that opponent throws its utility, filtered by player, agent, ability, side, and round time. The Operator profiler fingerprints the enemy sniper: setup positions on attack and defense, observed ownership by round number, and which teammates also pick up the Operator. Anti-strat cards turn each tendency into a concrete response, with its sample size and frequency on the card.
+
+Flip on self-scout mode and the same analysis turns on Cloud9 itself, with variation tips instead of responses. Everything folds into a one-page scout card, ready to print before match day.
+
+Every insight carries its sample size, and every estimate is labeled ESTIMATE. The data covers 857 series, 2,168 games, 43,032 rounds, and 3,494,416 events, with 1,409,503 ability casts from 160 teams and 820 players. Landing zones are ballistic estimates, never measured positions, with confidence capped at 0.75.

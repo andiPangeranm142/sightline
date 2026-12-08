@@ -1,15 +1,15 @@
 /**
- * SIGHTLINE — data loader.
+ * SIGHTLINE: data loader.
  *
  * Contract (foundation.md §4): the pipeline worker writes real aggregates
  * to docs/data/*.json. This loader reads the REAL files first and falls
  * back to docs/data/mock/*.json when a real file is missing (404).
  *
- * USE_MOCK — single configuration flag:
+ * USE_MOCK: single configuration flag:
  *   false (default): try real data first, fall back to mock per file.
  *   true:            always load mock data (demo / development).
  *
- * Never write to docs/data/*.json from the frontend — that path belongs
+ * Never write to docs/data/*.json from the frontend, that path belongs
  * to the pipeline worker.
  */
 "use strict";
@@ -30,7 +30,7 @@ async function loadDataset(name) {
       const res = await fetch(realUrl);
       if (res.ok) return { data: await res.json(), source: "real" };
     } catch (e) {
-      // network error on real file — fall through to mock
+      // network error on real file, fall through to mock
     }
   }
   const res = await fetch(mockUrl);

@@ -1,8 +1,8 @@
-# SIGHTLINE — Tooling: how JetBrains tools were used
+# SIGHTLINE: Tooling, how JetBrains tools were used
 
 How JetBrains tooling (Junie CLI, and the attempted JetBrains Air setup)
-was actually used on SIGHTLINE — what works, what is running, and what
-failed. This document describes what actually happened — no more, no less.
+was actually used on SIGHTLINE: what works, what is running, and what
+failed. This document describes what actually happened, no more, no less.
 Status as of 24 November 2026.
 
 ## 0. Honest split: who built what
@@ -12,14 +12,14 @@ Status as of 24 November 2026.
 | App design, data pipeline (`pipeline/`), frontend (`docs/`), tests, demo deployment | A Muse coding agent (the author's AI assistant, "forza") |
 | Project rules for the AI tools (`.junie/guidelines.md`) | Written for Junie before the build, committed 23 Nov 2026 |
 | Junie CLI setup, auth, and BYOK model profile | Set up and verified working 23 Nov 2026 (see below) |
-| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; see §3) — reports in `.junie/reviews/`, fixes applied and aggregates regenerated |
-| JetBrains Air repository indexing | **Not done** — login was attempted and failed for an environmental reason (see §4) |
+| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; see §3). Reports in `.junie/reviews/`; fixes applied and aggregates regenerated |
+| JetBrains Air repository indexing | **Not done**: login was attempted and failed for an environmental reason (see §4) |
 
 **Junie did not build this app.** The app was built by the Muse agent;
 Junie's role is reviewer and improver. Nothing in this document implies
 otherwise.
 
-## 1. Junie CLI 26.11.2 — the primary JetBrains tool
+## 1. Junie CLI 26.11.2: the primary JetBrains tool
 
 Junie CLI is the main JetBrains tool used on this project. It is installed
 in the build environment and authenticates successfully with a
@@ -32,12 +32,12 @@ On 23 Nov 2026 the JetBrains account had no active AI subscription, so the
 JetBrains LLM proxy answered every built-in-model request with `403
 NO_LICENSE` ("No active JetBrains AI subscription found"). That block is
 gone: the hackathon codes arrived by email 24 Nov 2026 00:31 WIB (Devpost
-Credits) and were claimed the same day — All Products Pack + AI Ultimate,
+Credits) and were claimed the same day: All Products Pack + AI Ultimate,
 each 2 months of access, valid through 22 Jan 2027 (per the license
 certificates; the Licenses page shows the next billing date as 23 Jan
 2027). A test task on the default (built-in) model completed
 successfully 24 Nov 2026 01:16 WIB: authenticated, no license error. Note:
-the codes give 2 months each, not 6 — the codes email is authoritative.
+the codes give 2 months each, not 6. The codes email is authoritative.
 
 ### 1.2 The fallback path: BYOK custom model profile
 
@@ -58,7 +58,7 @@ fallback, with built-in models primary:
 }
 ```
 
-The profile references the API key only as `${OPENROUTER_API_KEY}` — no
+The profile references the API key only as `${OPENROUTER_API_KEY}`. No
 secret is stored in the repo. Note that Junie rejects
 `--provider openrouter --model <id>` (the model must be in Junie's own
 catalog); a custom profile is the only way to add an outside model ID.
@@ -70,7 +70,7 @@ Two environment fixes were needed before this path worked at all:
    building failed). Fix: import the egress CA into Junie's bundled JVM
    truststore (`junie-app/lib/runtime/lib/security/cacerts`).
 2. **Auth method.** `--model junie-lite` needs interactive ACP login, not
-   the API key — the API-key path (`JUNIE_API_KEY`) is the one that works
+   the API key. The API-key path (`JUNIE_API_KEY`) is the one that works
    non-interactively.
 
 Reproducing the setup:
@@ -84,7 +84,7 @@ export OPENROUTER_API_KEY="..."
 # 2. Run Junie on its built-in models (primary since 24 Nov 2026):
 junie "Your task here"
 
-# 3. Fallback if built-in models fail — the committed BYOK profile:
+# 3. Fallback if built-in models fail: the committed BYOK profile:
 junie --model custom:openrouter-nemotron "Your task here"
 ```
 
@@ -111,8 +111,8 @@ sampling) and `docs/` (frontend correctness, honesty labels,
 accessibility) on JetBrains built-in models, finishing 24 Nov 2026
 01:30 WIB. The reports are in `.junie/reviews/`:
 
-- `pipeline-2026-11-24.md` — 16 findings (5 High, 9 Medium, 2 Low).
-- `frontend-2026-11-24.md` — 8 findings (4 High, 4 Medium).
+- `pipeline-2026-11-24.md`: 16 findings (5 High, 9 Medium, 2 Low).
+- `frontend-2026-11-24.md`: 8 findings (4 High, 4 Medium).
 
 Both reports were written by Junie in Indonesian and translated to
 English afterwards (translation note on each file; content unchanged).
@@ -120,10 +120,10 @@ English afterwards (translation note on each file; content unchanged).
 Findings acted on: Junie applied small safe fixes itself (bounds
 validation, `gap_exceeded` handling, timeout projections, the ballistic
 allowlist, plus frontend accessibility/contrast fixes), then the
-aggregates were regenerated with the fixed code — the 438
+aggregates were regenerated with the fixed code. The 438
 non-ballistic landing-zone points are gone (verified live: 3,250 stored
 points, 0 non-ballistic), the heatmap binning edge bug is fixed (all
-cells inside 0–1000), and anti-strat cards now say "casts concentrated
+cells inside 0-1000), and anti-strat cards now say "casts concentrated
 in sector" instead of "placements". All tests re-ran green after the
 regeneration (jsdom 30/30, Playwright 14/14, pipeline 5/5, frontend
 4/4). The remaining findings (sample-size denominators, historical
@@ -134,17 +134,17 @@ submission.
 History: on 23 Nov 2026 the reviews were blocked by the shared OpenRouter
 free tier (**50 requests/day across all free models and all projects on
 the key**), fully consumed (50/50) before the review runs could finish.
-The AI Ultimate claim (§1.1) removed that blocker entirely — built-in
+The AI Ultimate claim (§1.1) removed that blocker entirely. Built-in
 models have no OpenRouter ceiling.
 
-## 4. JetBrains Air (jbcontext) — attempted, failed, not done
+## 4. JetBrains Air (jbcontext): attempted, failed, not done
 
 **Air indexing is NOT done, and this document does not claim it is.**
 
 `jbcontext` 0.9.22 (the Air CLI) is installed. On 23 Nov 2026 the full
 login was attempted:
 
-- The browser completed the JetBrains OAuth authorization — the
+- The browser completed the JetBrains OAuth authorization. The
   authorization code was obtained and the state matched.
 - But delivering the callback to the CLI's `localhost:62350` listener
   failed: requests carrying code+state got empty responses (connection
@@ -155,14 +155,13 @@ login was attempted:
   muse:`.
 
 Root cause (from `~/.jbcontext/logs/jbcontext.log`): jbcontext's HTTP
-client cannot do CONNECT through the sandbox egress proxy — its own log
+client cannot do CONNECT through the sandbox egress proxy. Its own log
 shows `Analytics push failed: Failed to parse CONNECT response:
 unexpected EOF`. Direct egress does not exist in this VM, so bypassing the
 proxy is impossible.
 
 One remaining path is **unverified**: `jbcontext login --token <token>`
-(needs a JCP token from the JetBrains web console) plus `--no-verify` —
-and even then, index/search may still need the same broken HTTP client.
+(needs a JCP token from the JetBrains web console) plus `--no-verify`. Even then, index/search may still need the same broken HTTP client.
 Air is therefore treated as nice-to-have: Junie (`.junie/` + this repo's
 `AI_SHOWCASE.md`) already satisfies the hackathon's JetBrains-tool
 requirement, and Air indexing is not on the critical path for the project.
@@ -172,15 +171,15 @@ requirement, and Air indexing is not on the critical path for the project.
 
 ## 5. Evidence in this repo
 
-- `.junie/guidelines.md` — project rules Junie follows (GRID data handling:
+- `.junie/guidelines.md`: project rules Junie follows (GRID data handling:
   never commit raw data, never `git clone` the starter repo; every insight
   carries its sample size; estimates always labeled; no fabricated claims;
   keep the demo fast).
-- `.junie/models/openrouter-nemotron.json` — the working BYOK model
+- `.junie/models/openrouter-nemotron.json`: the working BYOK model
   profile (§1.2).
-- `.junie/reviews/` — Junie's review reports (pipeline + frontend),
+- `.junie/reviews/`: Junie's review reports (pipeline + frontend),
   completed 24 Nov 2026 on built-in models (§3).
-- `AI_SHOWCASE.md` — the showcase summary of JetBrains tool usage (its Air
+- `AI_SHOWCASE.md`: the showcase summary of JetBrains tool usage (its Air
   line records the diagnosed login failure; see §4).
 
 ## 6. Hackathon codes: claimed 24 Nov 2026
@@ -190,7 +189,7 @@ The All Products Pack + AI Ultimate codes arrived by email 24 Nov 2026
 through 22 Jan 2027 per the license certificates):
 
 - The `403 NO_LICENSE` block is gone and **Junie's built-in models work
-  directly** — no BYOK profile, no OpenRouter quota, no 50-requests/day
+  directly**: no BYOK profile, no OpenRouter quota, no 50-requests/day
   ceiling on review runs.
 - The pipeline + frontend reviews are complete on JetBrains models (§3),
   and longer review/improvement sessions are now practical.

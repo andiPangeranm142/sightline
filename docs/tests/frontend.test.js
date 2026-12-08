@@ -148,7 +148,7 @@ test("switching teams clears a stale Operator profile and resolves within the ac
   assert.equal(document.querySelector("#operator-empty").hidden, false);
   assert.equal(document.querySelector("#operator-body").hidden, true);
   assert.match(document.querySelector("#operator-empty").textContent, /Team C/);
-  assert.match(document.querySelector("#operator-player").innerHTML, /no Operator profile/);
+  assert.match(document.querySelector("#operator-player").innerHTML, /No Operator profile/);
 });
 
 test("empty-cast overlay stays hidden while landing zones are visible", () => {
@@ -169,7 +169,7 @@ test("empty-cast overlay stays hidden while landing zones are visible", () => {
   vm.runInContext("state.showLanding = false; renderHeatmap();", context);
   assert.equal(document.querySelector("#heatmap-empty").hidden, false);
   const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
-  assert.match(html, /Landing-zone estimates follow team and map only — they are not filtered by player, agent, ability, side, or round time\./);
+  assert.match(html, /Landing-zone estimates follow team and map only\. They are not filtered by player, agent, ability, side, or round time\./);
 });
 
 test("new schema keys render observed-ownership wording and numerator/denominator evidence", () => {
@@ -204,7 +204,7 @@ test("new schema keys render observed-ownership wording and numerator/denominato
     /n = 29 of 32 rounds · 91%/);
   const scout = document.querySelector("#scout-insights").innerHTML;
   assert.match(scout, /n=29 of 32/);
-  assert.match(scout, /held the Operator for 10 of 40 rounds \(5 kills\) — setups observed in 3 positions \(2 defense, 1 attack\)/);
+  assert.match(scout, /held the Operator for 10 of 40 rounds \(5 kills\), setups observed in 3 positions \(2 defense, 1 attack\)/);
   assert.match(scout, /n=10 of 40/);
 });
 
@@ -237,7 +237,7 @@ test("old schema keys fall back to observed-ownership wording and old evidence f
   assert.match(document.querySelector("#anti-strat-list").innerHTML,
     /n = 29 rounds · frequency 91%/);
   const scout = document.querySelector("#scout-insights").innerHTML;
-  assert.match(scout, /carried the Operator for 10 rounds \(5 kills\) — setups observed in 3 positions \(2 defense, 1 attack\)/);
+  assert.match(scout, /carried the Operator for 10 rounds \(5 kills\), setups observed in 3 positions \(2 defense, 1 attack\)/);
   assert.match(scout, /n=10/);
   assert.doesNotMatch(scout, /n=10 of/);
 });
@@ -347,8 +347,8 @@ test("Operator markers differ by shape as well as colour", () => {
   assert.match(svg, /data-marker-shape="diamond"/);
   assert.match(svg, /<polygon points="200,182 218,200 200,218 182,200" \/>/);
   assert.match(svg, /<circle cx="100" cy="100" r="16" \/>/);
-  assert.match(svg, /<title>Operator setup — defense side<\/title>/);
-  assert.match(svg, /<title>Operator setup — attack side<\/title>/);
+  assert.match(svg, /<title>Operator setup, defense side<\/title>/);
+  assert.match(svg, /<title>Operator setup, attack side<\/title>/);
 
   const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
   assert.match(html, /Defense setups \(circle\)/);
@@ -374,4 +374,30 @@ test("successful initialization and filter interactions render real aggregates",
   assert.equal(buckets[0].attributes["aria-pressed"], "false");
   document.querySelector("#btn-reset").listeners.click();
   assert.equal(buckets[0].attributes["aria-pressed"], "true");
+});
+test("reset restores team, map, and both toggles to defaults", async () => {
+  const { context, document } = setup();
+  const names = ["meta", "heatmaps", "operators", "anti-strat", "self-scout", "landing-zones"];
+  const datasets = Object.fromEntries(names.map((name) => [name,
+    JSON.parse(fs.readFileSync(path.join(docs, "data", name + ".json"), "utf8")),
+  ]));
+  context.loadAllData = async () => ({ datasets, sources: { meta: "real" }, errors: [] });
+  await vm.runInContext("init()", context);
+  // Move away from the defaults every way the UI allows.
+  vm.runInContext(`
+    state.teamId = '79'; state.map = 'Haven';
+    state.showLanding = false; state.selfScout = true;
+    document.body.classList.toggle('self-scout-mode', true);
+    resetFilters();
+  `, context);
+  assert.equal(vm.runInContext("state.teamId", context), "1079");
+  assert.equal(vm.runInContext("state.map", context), "Ascent");
+  assert.equal(vm.runInContext("state.showLanding", context), true);
+  assert.equal(vm.runInContext("state.selfScout", context), false);
+  assert.equal(document.querySelector("#filter-team").value, "1079");
+  assert.equal(document.querySelector("#filter-map").value, "Ascent");
+  assert.equal(document.querySelector("#toggle-landing").checked, true);
+  assert.equal(document.querySelector("#toggle-selfscout").checked, false);
+  assert.equal(document.body.classList.contains("self-scout-mode"), false);
+  assert.equal(document.querySelector("#current-context").textContent, "Sentinels · Ascent");
 });

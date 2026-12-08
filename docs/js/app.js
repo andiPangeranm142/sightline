@@ -1,7 +1,7 @@
 /**
- * SIGHTLINE — scouting console application logic.
+ * SIGHTLINE: scouting console application logic.
  * Vanilla JS, no dependencies. All insight claims render with their
- * sample size (n) and frequency — evidence-first, no insight without proof.
+ * sample size (n) and frequency, evidence-first, no insight without proof.
  */
 "use strict";
 
@@ -60,7 +60,7 @@ const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function fmtDate(iso) {
   const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return iso || "—";
+  if (!iso || Number.isNaN(d.getTime())) return iso || "n/a";
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}, `
     + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
@@ -149,7 +149,7 @@ function renderDataErrors(errors) {
   el.hidden = false;
   el.innerHTML = "<strong>Some data failed to load:</strong> "
     + errors.map((e) => esc(e.file) + ".json").join(", ")
-    + " — affected panels show an empty state.";
+    + ". Affected panels show an empty state.";
   announceStatus("Warning: some data failed to load ("
     + errors.map((e) => e.file + ".json").join(", ")
     + "). Affected panels show an empty state.");
@@ -162,7 +162,7 @@ function renderSourceBadge() {
     badge.textContent = "DATA: MOCK (pipeline aggregates not available yet)";
     badge.classList.add("badge--mock");
   } else {
-    badge.textContent = "DATA: LIVE — GRID aggregates";
+    badge.textContent = "DATA: LIVE - GRID aggregates";
     badge.classList.add("badge--live");
   }
 }
@@ -264,9 +264,32 @@ function wireEvents() {
 }
 
 function resetFilters() {
+  // Restore the same defaults resolveDefaults() picks at boot: Sentinels
+  // (or the first team) on Ascent, all players/agents/abilities, both
+  // sides, all round-time buckets, gradient heatmap, landing zones on,
+  // self-scout off. Previously only the player/agent/ability/side/bucket
+  // state was reset, so Reset left the team, map, and both toggles wherever
+  // the user had put them.
+  const meta = state.datasets && state.datasets.meta;
+  if (meta) {
+    const teams = meta.teams || [];
+    const sen = teams.find((t) => t.name === "Sentinels");
+    state.teamId = sen ? sen.id : (teams[0] && teams[0].id);
+    state.map = (meta.maps || []).some((m) => m.name === "Ascent")
+      ? "Ascent" : ((meta.maps || [])[0] || {}).name || state.map;
+  }
   state.playerId = "all"; state.agent = "all"; state.ability = "all";
   state.side = "all"; state.buckets = new Set(BUCKETS);
   state.heatMode = "gradient";
+  state.showLanding = true;
+  state.selfScout = false;
+  document.body.classList.toggle("self-scout-mode", false);
+  if (meta) {
+    $("#filter-team").value = state.teamId;
+    $("#filter-map").value = state.map;
+    rebuildPlayerOptions();
+    syncOperatorPlayer();
+  }
   $("#filter-player").value = "all";
   $("#filter-agent").value = "all";
   $("#filter-ability").value = "all";
@@ -276,6 +299,8 @@ function resetFilters() {
     b.setAttribute("aria-pressed", "true");
   });
   $("#heat-gradient").checked = true;
+  $("#toggle-landing").checked = true;
+  $("#toggle-selfscout").checked = false;
   renderAll();
 }
 
@@ -344,7 +369,7 @@ function renderHeatmap() {
   const points = filteredPoints();
   // Landing zones follow team + map only (not the cast-point filters), so
   // the "no cast points" overlay must not cover the map while zones are
-  // visible — hide it whenever zones exist for this team+map.
+  // visible, so hide it whenever zones exist for this team+map.
   const zones = state.showLanding
     ? (state.datasets["landing-zones"] || []).filter((z) =>
       z.map === state.map && z.team_id === state.teamId)
@@ -387,7 +412,7 @@ function renderHeatmap() {
     }
   }
 
-  // Landing zones (estimates — always labelled as such). On-map text
+  // Landing zones (estimates, always labelled as such). On-map text
   // labels are capped at the top 4 by confidence and skipped when their
   // box would overlap an already-placed label, so ESTIMATE labels never
   // pile into unreadable stacks. Every zone still renders its circle +
@@ -420,7 +445,7 @@ function renderHeatmap() {
     for (const z of zones) {
       const labelY = Math.max(22, z.est_y - 42);
       const labelX = clampLabelX(z.est_x);
-      markup += `<g class="lz"><title>${esc(z.ability)} — ESTIMATE ${pct(z.confidence)} (estimate, not a measured position)</title>`;
+      markup += `<g class="lz"><title>${esc(z.ability)}: ESTIMATE ${pct(z.confidence)} (estimate, not a measured position)</title>`;
       markup += `<line x1="${z.cast_x}" y1="${z.cast_y}" x2="${z.est_x}" y2="${z.est_y}" class="lz-line" />`;
       markup += `<circle cx="${z.cast_x}" cy="${z.cast_y}" r="7" class="lz-cast" />`;
       markup += `<circle cx="${z.est_x}" cy="${z.est_y}" r="34" class="lz-zone" />`;
@@ -439,7 +464,7 @@ function renderHeatmap() {
     p.map === state.map && p.team_id === state.teamId).length;
   $("#heatmap-evidence").innerHTML = points.length
     ? `<strong>n = ${fmtNum(points.length)}</strong> cast points shown out of ${fmtNum(totalForMap)} points for ${esc(teamName(state.teamId))} on ${esc(state.map)} (active filters).`
-    : `No cast points for these filters — loosen the filters or pick another map/team.`;
+    : `No cast points for these filters. Loosen the filters or pick another map/team.`;
 
   // Top-ability breakdown (evidence table)
   renderTopAbilities(points);
@@ -453,7 +478,7 @@ function renderHeatmap() {
  * (grid centre + cast count + share) and the top landing zones (ability,
  * ESTIMATE confidence as text, cast → estimated-landing coordinates).
  * Rebuilt on every heatmap render, so it always matches the active
- * filters. Coordinates are the 0–1000 map grid.
+ * filters. Coordinates are the 0-1000 map grid.
  */
 function renderMapTextAlternative(points, zones) {
   const el = $("#map-text-alt");
@@ -471,7 +496,7 @@ function renderMapTextAlternative(points, zones) {
   html += `</p>`;
 
   if (!total && !zones.length) {
-    html += `<p class="muted">No cast points or landing zones for these filters — `
+    html += `<p class="muted">No cast points or landing zones for these filters. `
       + `loosen the filters or pick another map/team.</p>`;
     el.innerHTML = html;
     return;
@@ -510,7 +535,7 @@ function renderMapTextAlternative(points, zones) {
 function renderTopAbilities(points) {
   const counts = new Map();
   for (const p of points) {
-    const k = p.agent + " — " + p.ability;
+    const k = p.agent + " - " + p.ability;
     counts.set(k, (counts.get(k) || 0) + 1);
   }
   const rows = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -548,7 +573,7 @@ function spreadSetups(positions) {
     const clamp = (v) => Math.min(975, Math.max(25, v));
     const collides = () => placed.some((p) => Math.hypot(x - p.dx, y - p.dy) < MIN_SEP);
     while (collides() && tries < 24) {
-      angle += 2.39996; // golden angle — spreads neighbours evenly
+      angle += 2.39996; // golden angle, spreads neighbours evenly
       radius += 7;
       x = clamp(s.x + Math.cos(angle) * radius);
       y = clamp(s.y + Math.sin(angle) * radius);
@@ -565,7 +590,7 @@ function renderOperator() {
   const teamOps = ops.filter((o) => o.team_id === state.teamId);
   sel.innerHTML = teamOps.length
     ? teamOps.map((o) => `<option value="${esc(o.player_id)}">${esc(o.player_name)}</option>`).join("")
-    : `<option value="">— no Operator profile —</option>`;
+    : `<option value="">No Operator profile</option>`;
   if (!teamOps.length) {
     state.operatorPlayerId = null;
   } else if (!teamOps.some((o) => o.player_id === state.operatorPlayerId)) {
@@ -610,7 +635,7 @@ function renderOperator() {
       ? `<polygon points="${s.dx},${s.dy - 18} ${s.dx + 18},${s.dy} ${s.dx},${s.dy + 18} ${s.dx - 18},${s.dy}" />`
       : `<circle cx="${s.dx}" cy="${s.dy}" r="16" />`;
     markup += `<g class="op-setup op-setup--${s.side}" data-marker-shape="${shape}">`
-      + `<title>Operator setup — ${s.side} side</title>`
+      + `<title>Operator setup, ${s.side} side</title>`
       + glyph
       + `<text x="${s.dx}" y="${s.dy + 4}" text-anchor="middle">OP</text></g>`;
   }
@@ -625,7 +650,7 @@ function renderOperator() {
     + `<div class="kpi"><span class="kpi-num">${m.setup_positions.length}</span><span class="kpi-label">unique observed setup positions</span></div>`;
 
   // Observed-ownership bar chart (rounds 1-24). The per-round values are
-  // the share of games the player held the Operator — observed ownership,
+  // the share of games the player held the Operator, observed ownership,
   // not a purchase ("buy") rate. New key observed_ownership_by_round,
   // falling back to the old buy_rate_by_round until data is regenerated.
   const rates = m.observed_ownership_by_round || m.buy_rate_by_round || {};
@@ -637,8 +662,8 @@ function renderOperator() {
   }).join("");
   $("#op-buychart").innerHTML = bars;
   $("#op-buychart-note").textContent = m.rounds_played
-    ? `Observed Operator ownership by round number — ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} of ${m.rounds_played} rounds played).`
-    : `Observed Operator ownership by round number — ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} rounds).`;
+    ? `Observed Operator ownership by round number: ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} of ${m.rounds_played} rounds played).`
+    : `Observed Operator ownership by round number: ${prof.player_name}, ${state.map} (held the Operator in ${m.rounds_with_operator} rounds).`;
 
   // Handoff: Operator ownership across teammates
   const mates = teamOps.filter((o) => o.player_id !== prof.player_id);
@@ -666,14 +691,14 @@ function renderAntiStrat() {
 
   let cards;
   if (state.selfScout) {
-    title.textContent = "Self-Scout — C9's Most Readable Tendencies";
+    title.textContent = "Self-Scout: C9's Most Readable Tendencies";
     const c9 = c9TeamIds();
     cards = (state.datasets["self-scout"] || []).filter((c) =>
       c9.has(c.team_id) && c.map === state.map);
     note.textContent = "Self-scout mode: the same analysis applied to Cloud9 itself. "
-      + "The cards below are C9's most readable patterns — with variation suggestions.";
+      + "The cards below are C9's most readable patterns, with variation suggestions.";
   } else {
-    title.textContent = `Anti-Strat — vs ${teamName(state.teamId)} · ${state.map}`;
+    title.textContent = `Anti-Strat: vs ${teamName(state.teamId)} · ${state.map}`;
     cards = (state.datasets["anti-strat"] || []).filter((c) =>
       c.team_id === state.teamId && c.map === state.map);
     note.textContent = "Rule-based responses from aggregate data (not LLM). "
@@ -713,7 +738,7 @@ function topInsights() {
     c.team_id === state.teamId && c.map === state.map);
   for (const c of cards.slice(0, 3)) {
     insights.push({
-      text: c.tendency + " — " + c.response,
+      text: c.tendency + " - " + c.response,
       n: (c.numerator != null ? c.numerator : c.n),
       freq: c.frequency,
       denominator: (c.denominator != null ? c.denominator : null),
@@ -730,9 +755,9 @@ function topInsights() {
       const total = m.setup_positions.length;
       const text = m.rounds_played
         ? `${o.player_name} held the Operator for ${m.rounds_with_operator} of ${m.rounds_played} rounds `
-          + `(${m.operator_kills} kills) — setups observed in ${total} positions (${def} defense, ${atk} attack).`
+          + `(${m.operator_kills} kills), setups observed in ${total} positions (${def} defense, ${atk} attack).`
         : `${o.player_name} carried the Operator for ${m.rounds_with_operator} rounds `
-          + `(${m.operator_kills} kills) — setups observed in ${total} positions (${def} defense, ${atk} attack).`;
+          + `(${m.operator_kills} kills), setups observed in ${total} positions (${def} defense, ${atk} attack).`;
       insights.push({
         text,
         n: m.rounds_with_operator, freq: null,
@@ -748,14 +773,14 @@ function renderScoutCard() {
   const insights = topInsights();
   const el = $("#scout-insights");
   if (!insights.length) {
-    el.innerHTML = `<li class="muted">No insights for ${esc(teamName(state.teamId))} on ${esc(state.map)} yet — pick another opponent/map.</li>`;
+    el.innerHTML = `<li class="muted">No insights for ${esc(teamName(state.teamId))} on ${esc(state.map)} yet. Pick another opponent/map.</li>`;
   } else {
     el.innerHTML = insights.map((ins, i) =>
       `<li><span class="insight-num">${i + 1}</span><span>${esc(ins.text)} `
       + `<em class="evidence">n=${fmtNum(ins.n)}${ins.denominator ? " of " + fmtNum(ins.denominator) : ""}${ins.freq !== null && ins.freq !== undefined ? " · " + pct(ins.freq) : ""}</em></span></li>`).join("");
   }
   $("#scout-title").textContent =
-    `SCOUT CARD — vs ${teamName(state.teamId)} · ${state.map}`;
+    `SCOUT CARD: vs ${teamName(state.teamId)} · ${state.map}`;
   const m = state.datasets.meta;
   $("#scout-meta").textContent =
     `Source: ${m.series_count} series · ${m.games_count} games · ${m.rounds_count} rounds of GRID data `

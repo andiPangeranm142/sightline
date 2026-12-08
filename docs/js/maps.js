@@ -1,5 +1,5 @@
 /**
- * SIGHTLINE — schematic map geometry.
+ * SIGHTLINE: schematic map geometry.
  *
  * Original zone-based schematics drawn for this project. They are NOT
  * copies of Riot Games map assets: simplified layouts (sites, mid,
@@ -451,7 +451,7 @@ function getMapGeometry(mapName) {
  * map label) as SVG inner markup.
  * @param {string} mapName
  * @param {string} [uid="hm"] unique prefix for <defs> ids (one SVG per
- *   page uses "hm", the Operator map uses "op" — ids must not collide)
+ *   page uses "hm", the Operator map uses "op", ids must not collide)
  * @returns {string} SVG inner markup (viewBox 0 0 1000 1000)
  */
 function renderMapBase(mapName, uid) {

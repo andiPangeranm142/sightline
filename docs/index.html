@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SIGHTLINE — C9 VALORANT Tactical Scouting Console</title>
-<meta name="description" content="VALORANT scouting console: opponent utility heatmaps, Operator sniper profiles, and data-driven anti-strat plans from GRID data — every insight with its sample size.">
+<title>SIGHTLINE: C9 VALORANT Tactical Scouting Console</title>
+<meta name="description" content="VALORANT scouting console: opponent utility heatmaps, Operator sniper profiles, and data-driven anti-strat plans from GRID data, every insight with its sample size.">
 <meta name="theme-color" content="#05070e">
 <!-- Original crosshair mark as an inline SVG data-URI favicon. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230090d5'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='white'/%3E%3Cpath d='M32 6v12M32 46v12M6 32h12M46 32h12' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -32,7 +32,7 @@
     </div>
     <div class="topbar-right">
       <p class="hackathon-tag">Cloud9 × JetBrains Hackathon 2026 · Category 1 (VAL/GC)</p>
-      <span id="data-source-badge" class="badge">DATA: —</span>
+      <span id="data-source-badge" class="badge">DATA: ...</span>
     </div>
   </div>
 </header>
@@ -77,10 +77,10 @@
     <p class="hero-wordmark">SIGHTLINE</p>
     <p class="hero-tagline">Opponent utility heatmaps, Operator sniper profiles, and data-driven anti-strat plans from GRID pro match data.</p>
     <div class="hero-stats">
-      <div class="hero-stat"><strong id="cov-series">—</strong><span>series</span></div>
-      <div class="hero-stat"><strong id="cov-games">—</strong><span>games</span></div>
-      <div class="hero-stat"><strong id="cov-rounds">—</strong><span>rounds</span></div>
-      <div class="hero-stat"><strong id="cov-events">—</strong><span>events</span></div>
+      <div class="hero-stat"><strong id="cov-series">…</strong><span>series</span></div>
+      <div class="hero-stat"><strong id="cov-games">…</strong><span>games</span></div>
+      <div class="hero-stat"><strong id="cov-rounds">…</strong><span>rounds</span></div>
+      <div class="hero-stat"><strong id="cov-events">…</strong><span>events</span></div>
     </div>
     <p class="hero-meta"><span id="meta-generated"></span></p>
   </section>
@@ -120,9 +120,9 @@
       <div class="field-group" role="group" aria-label="Round time">
         <span class="field-label">Round time</span>
         <div class="bucket-row">
-          <button type="button" class="bucket-toggle active" data-bucket="0-20s" aria-pressed="true">0–20s</button>
-          <button type="button" class="bucket-toggle active" data-bucket="20-40s" aria-pressed="true">20–40s</button>
-          <button type="button" class="bucket-toggle active" data-bucket="40-60s" aria-pressed="true">40–60s</button>
+          <button type="button" class="bucket-toggle active" data-bucket="0-20s" aria-pressed="true">0-20s</button>
+          <button type="button" class="bucket-toggle active" data-bucket="20-40s" aria-pressed="true">20-40s</button>
+          <button type="button" class="bucket-toggle active" data-bucket="40-60s" aria-pressed="true">40-60s</button>
           <button type="button" class="bucket-toggle active" data-bucket="60s+" aria-pressed="true">60s+</button>
         </div>
       </div>
@@ -147,7 +147,7 @@
   <!-- ===== Heatmap ===== -->
   <section class="panel panel--heatmap" aria-label="Utility heatmaps">
     <div class="panel-head">
-      <h2>Utility Heatmaps — Cast Points</h2>
+      <h2>Utility Heatmaps: Cast Points</h2>
       <span class="panel-note">Original schematic maps (zones) · client-side binning from cast points</span>
     </div>
     <div class="heatmap-layout">
@@ -165,7 +165,7 @@
           <span><i class="legend-dot legend-dot--high"></i> High</span>
           <span id="legend-lz"><i class="legend-dot legend-dot--lz"></i> Landing zone (ESTIMATE)</span>
         </div>
-        <p class="muted small">Landing-zone estimates follow team and map only — they are not filtered by player, agent, ability, side, or round time.</p>
+        <p class="muted small">Landing-zone estimates follow team and map only. They are not filtered by player, agent, ability, side, or round time.</p>
       </div>
       <aside class="heatmap-side">
         <p id="heatmap-evidence" class="evidence-line"></p>
@@ -173,9 +173,9 @@
         <div id="top-abilities"></div>
         <p class="muted small">Landing zones come from a simple ballistic projection
           (position + aim direction + velocity from the ability supplement) and are ALWAYS marked
-          <strong>ESTIMATE</strong> with a confidence score — not measured positions.</p>
+          <strong>ESTIMATE</strong> with a confidence score, not measured positions.</p>
         <h3>Map data as text</h3>
-        <p class="muted small">Text version of the map above — the same cast points and
+        <p class="muted small">Text version of the map above: the same cast points and
           landing-zone estimates, readable without the graphic. Updates with the filters.</p>
         <div id="map-text-alt"></div>
       </aside>
@@ -185,7 +185,7 @@
   <!-- ===== Operator Profiler ===== -->
   <section class="panel panel--operator" aria-label="Operator profiler">
     <div class="panel-head">
-      <h2>Operator Profiler — Sniper Fingerprint</h2>
+      <h2>Operator Profiler: Sniper Fingerprint</h2>
       <label class="field field-inline">Player
         <select id="operator-player"></select>
       </label>
@@ -226,7 +226,7 @@
   <!-- ===== Scout Card ===== -->
   <section class="panel panel--scout" aria-label="Scout card">
     <div class="panel-head">
-      <h2>Scout Card — 1-Page Export</h2>
+      <h2>Scout Card: 1-Page Export</h2>
       <button id="btn-print" class="btn btn-primary" type="button">Print / Save PDF</button>
     </div>
     <article id="scout-card" class="scout-card">
@@ -243,7 +243,7 @@
   </section>
 
   <footer class="page-foot">
-    <p>SIGHTLINE — Cloud9 × JetBrains Hackathon 2026 · Data: GRID VALORANT (VCT Americas + Game Changers) ·
+    <p>SIGHTLINE · Cloud9 × JetBrains Hackathon 2026 · Data: GRID VALORANT (VCT Americas + Game Changers) ·
       Original schematic maps, not Riot Games assets. VALORANT is a trademark of Riot Games, Inc.</p>
   </footer>
 </main>
