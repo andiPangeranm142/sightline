@@ -93,7 +93,7 @@ GitHub tree API. The starter repo itself was never `git clone`d
 
 `pipeline/aggregate.py` (Python 3.12, stdlib + `zstandard` only) turns the
 raw `.zst` files into the six JSON aggregates. A full run over 857 series
-takes ≈65 minutes. It never decompresses a whole file to disk: every series
+takes about 69 minutes. It never decompresses a whole file to disk: every series
 is streamed through a zstd decoder, event by event.
 
 ### Pass 1: events (per series)

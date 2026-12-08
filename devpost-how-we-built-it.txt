@@ -1,6 +1,6 @@
 We built SIGHTLINE on the official Cloud9 GRID starter dataset: 857 series of VALORANT event data as zstd-compressed JSON Lines, plus a per-series ability supplement and meta CSVs.
 
-A Python pipeline (stdlib plus zstandard only) streams each series file through a zstd decoder, event by event, and produces six JSON aggregates: per-round cast points, Operator ownership evidence, anti-strat and self-scout cards, and ballistic landing-zone estimates. It never decompresses a whole file to disk, and every input file is validated before it is trusted. A full run over 857 series takes about 65 minutes.
+A Python pipeline (stdlib plus zstandard only) streams each series file through a zstd decoder, event by event, and produces six JSON aggregates: per-round cast points, Operator ownership evidence, anti-strat and self-scout cards, and ballistic landing-zone estimates. It never decompresses a whole file to disk, and every input file is validated before it is trusted. A full run over 857 series takes about 69 minutes.
 
 The frontend is static HTML, CSS, and vanilla JavaScript, with no build step, no framework, and no CDN dependencies, served from GitHub Pages. It loads only the six aggregate JSON files, with automatic per-file fallback to mock data if a real file is missing. Maps are original schematic SVG drawings, not Riot assets.
 
