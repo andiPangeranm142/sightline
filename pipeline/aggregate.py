@@ -1210,7 +1210,7 @@ def build_meta(agg: Aggregator, series_ids: list[str],
         },
         "landing_zones_note": (
             "landing-zones.json contains ballistic-projection ESTIMATES, not "
-            "measured landing positions — see pipeline/README.md"
+            "measured landing positions, see pipeline/README.md"
         ),
         "operator_evidence_note": (
             "rounds_with_operator from inventory snapshots (game-started-round "
