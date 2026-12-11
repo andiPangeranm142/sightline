@@ -1,15 +1,79 @@
 # SIGHTLINE
 
-**VALORANT tactical scouting console for coaches: opponent utility heatmaps, Operator/sniper profiling, and one-click anti-strat plans, built on pro match data.**
-
-Status: in development.
+**VALORANT tactical scouting console for coaches: opponent utility heatmaps, Operator profiling, and one-click anti-strat plans, built on professional match data.**
 
 Built for [Cloud9 x JetBrains: Sky's The Limit Hackathon 2026](https://cloud9.devpost.com/), Category 1 (VALORANT Tactical Scouting, Utility Placement & Operator Profiler).
 
+## Working demo
+
+Open the live application: https://andipangeranm142.github.io/sightline/
+
+No account, API key, installation, or build step is required.
+
+## Run it locally
+
+```bash
+git clone https://github.com/andiPangeranm142/sightline.git
+cd sightline
+python3 -m http.server 8000 --directory docs
+```
+
+Then open http://127.0.0.1:8000/ in a browser.
+
+The application is plain HTML, CSS, and JavaScript. The JSON aggregates it needs are already included in `docs/data/`, so the local demo works without the raw GRID dataset and without external services.
+
+## What is included
+
+- Utility cast heatmaps by team, map, player, agent, ability, side, and round-time bucket, with sample sizes shown next to every insight.
+- Ballistic landing-zone estimates, clearly labelled as estimates rather than measured landing positions.
+- Operator profiles with observed ownership, setup positions, kills, and round context.
+- Anti-strat cards with explicit numerators, denominators, and evidence.
+- Cloud9 self-scout mode and a printable one-page scout card.
+- The complete static application in `docs/`, including its CSS, JavaScript, map geometry, and derived JSON aggregates.
+- The Python aggregation pipeline in `pipeline/`, plus methodology, validation notes, tooling evidence, and tests.
+
+The shipped aggregates cover 857 professional series, 2,168 games, 43,032 rounds, 160 teams, 820 players, and 13 maps.
+
+## Tests
+
+Frontend unit tests need Node.js only:
+
+```bash
+cd docs/tests
+npm test
+```
+
+The browser smoke test uses jsdom:
+
+```bash
+cd docs/tests
+npm install
+npm run smoke
+```
+
+Pipeline tests need Python 3.12 and `zstandard`:
+
+```bash
+python3 -m pip install zstandard
+python3 -m unittest discover -s pipeline/tests -v
+```
+
+See [`docs/TESTING.md`](docs/TESTING.md) for the recorded checks and [`pipeline/VALIDATION.md`](pipeline/VALIDATION.md) for aggregate validation.
+
+## Rebuilding the aggregates
+
+Rebuilding is optional because the finished aggregates are included. The raw GRID data is licensed for the hackathon and is never committed to this repository. Judges with access to the hackathon dataset can follow [`pipeline/README.md`](pipeline/README.md), which documents the expected data layout, environment variable, full command, checkpoints, output schema, and exit codes.
+
+## Methodology and tooling
+
+- [`METHODOLOGY.md`](METHODOLOGY.md) explains the data, calculations, estimates, validation, and limitations.
+- [`TOOLING.md`](TOOLING.md) documents the JetBrains tooling used.
+- [`AI_SHOWCASE.md`](AI_SHOWCASE.md) contains the AI-powered workflow story and review evidence.
+
 ## Data
 
-Built on GRID esports data (hackathon starter set: VCT Americas, Masters, Game Changers 2025-2026). Raw GRID data is licensed hackathon-only and is **never committed to this repo**. Only the aggregates derived from it are kept here (see `docs/data/`).
+Built on GRID esports data from the hackathon starter set, covering VCT Americas, Masters, Championship, and Game Changers matches from 2025 to 2026. Only aggregates derived from that data are kept in `docs/data/`.
 
 ## License
 
-MIT.
+MIT. See [`LICENSE`](LICENSE).
