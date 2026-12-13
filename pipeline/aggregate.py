@@ -150,7 +150,7 @@ RESPONSE_TEMPLATES = {
     # when casting, NOT where the utility lands — so the response targets
     # the thrower's angle, never a "trap zone".
     "cast-sector": (
-        "Expect the cast from this sector — pre-aim the thrower's angle "
+        "Expect the cast from this sector: pre-aim the thrower's angle "
         "and clear it before executing."
     ),
     "recon": (

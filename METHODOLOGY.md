@@ -82,7 +82,7 @@ The raw GRID data is licensed hackathon-only and is **never committed** to
 this repo (`.gitignore` excludes `*.zst` / `*.jsonl`). The full VALORANT
 starter dataset is ~160 GB uncompressed (all 857 series, per the starter
 README). The repo holds only the aggregates the pipeline produces: six JSON
-files totalling **8,022,650 bytes (7.65 MB)** in `docs/data/`, 22,650 bytes
+files totalling **8,019,764 bytes (7.65 MB)** in `docs/data/`, 19,764 bytes
 over the 8,000,000-byte soft threshold, still under the 8,388,608-byte
 (8 MiB) hard budget enforced by the pipeline. Raw files were downloaded
 individually over HTTPS from the starter repo and verified against the
@@ -124,7 +124,7 @@ produces the landing-zone estimates (Section 5.5).
 - **Anti-strat / self-scout cards** from per-round counters (Section 5.3).
 - **Operator profiles** from ownership evidence (Section 5.2), keyed per
   (team, player, map): a player who changed teams gets one profile per
-  team (171 players in this dataset appear on more than one team).
+  team.
 - **Heatmaps / landing zones** via per-map reservoir sampling (cap
   3,000/map for heatmaps, 250/map for landing zones, seed 42), plus
   deterministic random subsampling (seed 42) if the total would exceed
@@ -164,8 +164,8 @@ produces the landing-zone estimates (Section 5.5).
 - Casts without positions: 0 casts lack coordinates and 0 lack map
   context in this dataset; the non-spatial counters exist and are
   reported in `meta.json`, but the phenomenon does not occur here.
-- Output budget: 7.65 MB total (8,022,650 bytes), under the 8,388,608-byte
-  hard budget and 22,650 bytes over the 8,000,000-byte soft threshold.
+- Output budget: 7.65 MB total (8,019,764 bytes), under the 8,388,608-byte
+  hard budget and 19,764 bytes over the 8,000,000-byte soft threshold.
 
 ## 4. Frontend: static, no backend
 

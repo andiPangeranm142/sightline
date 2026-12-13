@@ -70,10 +70,10 @@ Generated: 2026-12-06T12:57:19Z — run `python pipeline/aggregate.py` to regene
 - `meta.json`: 95,201 bytes
 - `heatmaps.json`: 2,974,699 bytes
 - `operators.json`: 2,650,138 bytes
-- `anti-strat.json`: 1,136,590 bytes
-- `self-scout.json`: 19,321 bytes
+- `anti-strat.json`: 1,133,752 bytes
+- `self-scout.json`: 19,273 bytes
 - `landing-zones.json`: 1,146,704 bytes
-- **Total: 8,022,653 bytes (7.65 MB)** as generated. One note string in `meta.json` was later shortened by 3 bytes, so the shipped `meta.json` is 95,198 bytes and the shipped total is 8,022,650 bytes.
+- **Total: 8,019,767 bytes (7.65 MB)** as generated. One note string in `meta.json` was later shortened by 3 bytes, so the shipped `meta.json` is 95,198 bytes and the shipped total is 8,019,764 bytes.
 
 ## Sampling
 

@@ -173,7 +173,7 @@ Air is therefore treated as nice-to-have: Junie (`.junie/` + this repo's
 `AI_SHOWCASE.md`) already satisfies the hackathon's JetBrains-tool
 requirement, and Air indexing is not on the critical path for the project.
 
-> Note: `AI_SHOWCASE.md` in this repo was updated on 23 Nov 2026 to record
+> Note: `AI_SHOWCASE.md` in this repo was written on 23 Nov 2026 to record
 > the diagnosed Air login failure above, so it now agrees with this file.
 
 ## 5. Evidence in this repo
