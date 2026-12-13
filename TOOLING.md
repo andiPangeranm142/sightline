@@ -3,7 +3,7 @@
 How JetBrains tooling (Junie CLI, and the attempted JetBrains Air setup)
 was actually used on SIGHTLINE: what works, what is running, and what
 failed. This document describes what actually happened, no more, no less.
-Status as of 24 November 2026.
+Status as of 8 December 2026.
 
 ## 0. Honest split: who built what
 
@@ -12,7 +12,7 @@ Status as of 24 November 2026.
 | App design, data pipeline (`pipeline/`), frontend (`docs/`), tests, demo deployment | A Muse coding agent (the author's AI assistant, "forza") |
 | Project rules for the AI tools (`.junie/guidelines.md`) | Written for Junie before the build, committed 23 Nov 2026 |
 | Junie CLI setup, auth, and BYOK model profile | Set up and verified working 23 Nov 2026 (see below) |
-| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; see §3). Reports in `.junie/reviews/`; fixes applied and aggregates regenerated |
+| Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; see §3). Reports in `.junie/reviews/`. The open High findings were fixed on 6 Dec 2026 and the aggregates were regenerated over the full 857-series starter set. A full-reset bug was fixed on 8 Dec 2026. Tests then passed: pipeline 58 of 58 plus 8 subtests, frontend 12 of 12, jsdom 30 of 30, Playwright 14 of 14 local and 35 of 35 live |
 | JetBrains Air repository indexing | **Not done**: login was attempted and failed for an environmental reason (see §4) |
 
 **Junie did not build this app.** The app was built by the Muse agent;
@@ -126,10 +126,17 @@ points, 0 non-ballistic), the heatmap binning edge bug is fixed (all
 cells inside 0-1000), and anti-strat cards now say "casts concentrated
 in sector" instead of "placements". All tests re-ran green after the
 regeneration (jsdom 30/30, Playwright 14/14, pipeline 5/5, frontend
-4/4). The remaining findings (sample-size denominators, historical
-Operator team attribution, cross-game context) are documented in the
-reports as follow-ups and were deliberately not changed this close to
-submission.
+4/4). The remaining High findings at that point (sample-size
+denominators, historical Operator team attribution, cross-game
+context) were fixed on 6 Dec 2026, when the aggregates were
+regenerated over the full 857-series starter set: Operator profiles
+are keyed per team, every anti-strat card carries an explicit
+numerator and denominator, cross-game snapshots no longer leak
+Operator-holder evidence into the previous round, round-time buckets
+use the live game clock for 95.35% of casts, and Operator ownership
+gained a damage-evidence tier. Tests after that work: pipeline 58 of
+58 plus 8 subtests, frontend 12 of 12, jsdom 30 of 30, Playwright
+14 of 14 local and 35 of 35 live.
 
 History: on 23 Nov 2026 the reviews were blocked by the shared OpenRouter
 free tier (**50 requests/day across all free models and all projects on

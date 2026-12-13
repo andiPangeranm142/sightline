@@ -62,8 +62,8 @@ All coordinates are normalized to **0–1000** from `map.bounds` in the data
 (`(x - min.x) / (max.x - min.x) * 1000`, clamped). Map names are Title Case
 (`corrode` → `Corrode`). Team/player IDs are **GRID string IDs**
 (e.g. Cloud9 = `"79"`, Cloud9 GC = `"3429"`). Total `docs/data/` ≤ 8,388,608
-bytes (8 MiB hard budget); the 6 Dec 2026 run totals 8,022,653 bytes
-(7.65 MB), 22,653 bytes over the 8,000,000-byte soft threshold.
+bytes (8 MiB hard budget); the shipped aggregates total 8,022,650 bytes
+(7.65 MB), 22,650 bytes over the 8,000,000-byte soft threshold.
 
 | File | Contents |
 |---|---|

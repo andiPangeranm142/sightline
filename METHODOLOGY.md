@@ -82,7 +82,7 @@ The raw GRID data is licensed hackathon-only and is **never committed** to
 this repo (`.gitignore` excludes `*.zst` / `*.jsonl`). The full VALORANT
 starter dataset is ~160 GB uncompressed (all 857 series, per the starter
 README). The repo holds only the aggregates the pipeline produces: six JSON
-files totalling **8,022,653 bytes (7.65 MB)** in `docs/data/`, 22,653 bytes
+files totalling **8,022,650 bytes (7.65 MB)** in `docs/data/`, 22,650 bytes
 over the 8,000,000-byte soft threshold, still under the 8,388,608-byte
 (8 MiB) hard budget enforced by the pipeline. Raw files were downloaded
 individually over HTTPS from the starter repo and verified against the
@@ -164,8 +164,8 @@ produces the landing-zone estimates (Section 5.5).
 - Casts without positions: 0 casts lack coordinates and 0 lack map
   context in this dataset; the non-spatial counters exist and are
   reported in `meta.json`, but the phenomenon does not occur here.
-- Output budget: 7.65 MB total (8,022,653 bytes), under the 8,388,608-byte
-  hard budget and 22,653 bytes over the 8,000,000-byte soft threshold.
+- Output budget: 7.65 MB total (8,022,650 bytes), under the 8,388,608-byte
+  hard budget and 22,650 bytes over the 8,000,000-byte soft threshold.
 
 ## 4. Frontend: static, no backend
 
@@ -237,9 +237,8 @@ Ownership evidence comes from inventory snapshots at round start/end plus
 pickups; kills are a documented fallback (caveat 6.2). Profiles are keyed
 per (team, player, map): switching teams never shows another team's
 profile, and a player with no Operator data on the selected map gets an
-explicit empty state, not a zero-filled profile. Three teams have no
-Operator profile at all in this dataset (ECHO Aura, Revitalize GC,
-ROSO GC).
+explicit empty state, not a zero-filled profile. Two teams have no
+Operator profile at all in this dataset (Revitalize GC and ROSO GC).
 
 ### 5.3 Anti-strat cards: rule-based, not LLM
 
@@ -363,7 +362,7 @@ probably goes", never as measured positions.
 
 ### 6.4 Map "Summit" is rare: empty states are correct
 
-Summit appears in only 1,981 casts (vs. 283,471 on Haven), and only 991
+Summit appears in only 1,981 casts (vs. 283,471 on Haven), and only 974
 points are stored for it. Some teams have no cast points there at all.
 **Sentinels, the app's default team, have 0 cast points on Summit**. The
 empty state the app shows for Sentinels/Summit is correct behaviour, not a
@@ -422,8 +421,8 @@ bug: the data genuinely has nothing there.
   rate populations, deterministic random subsampling, input-integrity
   validation, non-spatial cast counters, live-clock round-time buckets,
   Operator damage evidence, checkpoint/resume) plus **frontend tests:
-  11/11 passed** (incl. team-switch stale-profile, landing-zone overlay,
-  new/old schema wording, and accessibility tests). The frontend (11/11),
+  12/12 passed** (incl. team-switch stale-profile, landing-zone overlay,
+  new/old schema wording, accessibility, and full-reset tests). The frontend (12/12),
   Playwright (14/14), and jsdom smoke (30/30) numbers were all re-run
   against the regenerated aggregates.
 - **Playwright visual verification: 14/14 checks passed** (6 Dec 2026,
