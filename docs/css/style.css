@@ -384,10 +384,11 @@ main {
   letter-spacing: 0;
 }
 .panel--filters .panel-head h2::before { content: "01"; }
-.panel--heatmap .panel-head h2::before { content: "02"; }
-.panel--operator .panel-head h2::before { content: "03"; }
-.panel--strat .panel-head h2::before { content: "04"; }
-.panel--scout .panel-head h2::before { content: "05"; }
+.panel--decision .panel-head h2::before { content: "02"; }
+.panel--heatmap .panel-head h2::before { content: "03"; }
+.panel--operator .panel-head h2::before { content: "04"; }
+.panel--strat .panel-head h2::before { content: "05"; }
+.panel--scout .panel-head h2::before { content: "06"; }
 
 /* ---------------- Buttons ---------------- */
 
@@ -928,6 +929,105 @@ body.self-scout-mode .freq-badge {
   letter-spacing: 0.1em;
   color: var(--ok);
   margin-bottom: 0.2rem;
+}
+
+
+/* ---------------- Coach Decision Room ---------------- */
+
+.matchup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+  align-items: start;
+}
+.matchup-side { margin: 0; min-width: 0; }
+.matchup-side figcaption {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.5rem;
+  color: var(--text);
+}
+.matchup-side svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #070d18;
+  border: 1px solid rgba(126, 172, 255, 0.22);
+  border-radius: var(--radius-sm);
+}
+.sector-highlight {
+  fill: rgba(255, 196, 107, 0.16);
+  stroke: #ffc46b;
+  stroke-width: 6;
+}
+.sector-highlight-label {
+  fill: #ffc46b;
+  font-size: 44px;
+  font-weight: 800;
+  font-family: var(--mono);
+}
+.delta-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.delta-table caption { text-align: left; color: var(--muted); padding-bottom: 0.4rem; }
+.delta-table th, .delta-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.delta-table th { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
+.counter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.counter-card {
+  background: linear-gradient(180deg, rgba(22, 34, 58, 0.94), rgba(15, 23, 42, 0.94));
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.counter-card--thin { border-top-color: var(--warn); }
+.counter-rank {
+  font-family: var(--mono);
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+}
+.counter-card h4 { margin: 0; font-size: 1rem; line-height: 1.35; }
+.counter-evidence { color: var(--muted); font-size: 0.84rem; font-family: var(--mono); margin: 0; }
+.thin-badge {
+  align-self: flex-start;
+  border: 1px solid var(--warn);
+  color: #ffc46b;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.counter-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: auto; }
+.counter-actions .btn { min-height: 44px; }
+.evidence-drawer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.evidence-drawer p { margin: 0.3rem 0; }
+.evidence-drawer strong { color: var(--text); }
+@media (max-width: 1020px) {
+  .counter-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .matchup-grid { grid-template-columns: 1fr; }
+  .delta-table { font-size: 0.8rem; }
+  .delta-table th, .delta-table td { padding: 0.4rem 0.3rem; }
 }
 
 /* ---------------- Scout card ---------------- */

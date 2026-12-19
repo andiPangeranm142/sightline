@@ -24,6 +24,7 @@ const state = {
   showLanding: true,
   selfScout: false,
   operatorPlayerId: null, // resolved to first Operator profile on render
+  highlightSector: null, // sector highlighted from a counter call
 };
 
 const BUCKETS = ["0-20s", "20-40s", "40-60s", "60s+"];
@@ -218,11 +219,16 @@ function rebuildAbilityOptions() {
 function wireEvents() {
   $("#filter-team").addEventListener("change", (e) => {
     state.teamId = e.target.value;
+    state.highlightSector = null;
     rebuildPlayerOptions();
     syncOperatorPlayer();
     renderAll();
   });
-  $("#filter-map").addEventListener("change", (e) => { state.map = e.target.value; renderAll(); });
+  $("#filter-map").addEventListener("change", (e) => {
+    state.map = e.target.value;
+    state.highlightSector = null;
+    renderAll();
+  });
   $("#filter-player").addEventListener("change", (e) => { state.playerId = e.target.value; renderAll(); });
   $("#filter-agent").addEventListener("change", (e) => { state.agent = e.target.value; renderAll(); });
   $("#filter-ability").addEventListener("change", (e) => { state.ability = e.target.value; renderAll(); });
@@ -259,6 +265,25 @@ function wireEvents() {
     renderOperator();
   });
 
+  $("#counter-calls").addEventListener("click", (e) => {
+    const sectorBtn = e.target.closest("[data-highlight-sector]");
+    if (sectorBtn) {
+      const sector = sectorBtn.dataset.highlightSector;
+      state.highlightSector = state.highlightSector === sector ? null : sector;
+      renderDecisionRoom();
+      const next = $(`[data-highlight-sector="${sector}"]`);
+      if (next) next.focus();
+      return;
+    }
+    const evidenceBtn = e.target.closest("[data-evidence-toggle]");
+    if (evidenceBtn) {
+      const drawer = document.getElementById(evidenceBtn.dataset.evidenceToggle);
+      if (drawer) {
+        drawer.hidden = !drawer.hidden;
+        evidenceBtn.setAttribute("aria-expanded", String(!drawer.hidden));
+      }
+    }
+  });
   $("#btn-print").addEventListener("click", () => window.print());
   $("#btn-reset").addEventListener("click", resetFilters);
 }
@@ -283,6 +308,7 @@ function resetFilters() {
   state.heatMode = "gradient";
   state.showLanding = true;
   state.selfScout = false;
+  state.highlightSector = null;
   document.body.classList.toggle("self-scout-mode", false);
   if (meta) {
     $("#filter-team").value = state.teamId;
@@ -551,6 +577,166 @@ function renderTopAbilities(points) {
     + `<span class="stat-n">n=${n} · ${pct(n / total)}</span></div>`).join("");
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Coach Decision Room                                                 */
+/* ------------------------------------------------------------------ */
+
+function cloud9Team() {
+  const teams = state.datasets.meta.teams || [];
+  return teams.find((t) => t.name === "Cloud9") || null;
+}
+
+function matchupPoints(teamId) {
+  return state.datasets.heatmaps.filter((p) =>
+    p.map === state.map
+    && p.team_id === teamId
+    && (state.side === "all" || p.side === state.side)
+    && state.buckets.has(p.round_time_bucket));
+}
+
+function matchupHeatMarkup(points, uid, highlightSector, sharedMaxN) {
+  let markup = renderMapBase(state.map, uid);
+  if (points.length) {
+    const bins = binPoints(points, 50);
+    const maxN = sharedMaxN || Math.max.apply(null, bins.map((b) => b.n));
+    for (const b of bins) {
+      const t = b.n / maxN;
+      const tier = t > 0.66 ? "high" : t > 0.33 ? "mid" : "low";
+      markup += `<circle cx="${b.cx}" cy="${b.cy}" r="${30 + t * 54}" fill="url(#${uid}-heat-${tier})" fill-opacity="${(0.18 + t * 0.62).toFixed(2)}" class="heat-blob" />`;
+    }
+    for (const p of points) {
+      markup += `<circle cx="${p.x}" cy="${p.y}" r="3.5" class="cast-dot" />`;
+    }
+  }
+  if (highlightSector) {
+    const col = "ABCDE".indexOf(highlightSector[0]);
+    const row = Number(highlightSector[1]) - 1;
+    markup += `<rect x="${col * 200}" y="${row * 200}" width="200" height="200" class="sector-highlight" />`
+      + `<text x="${col * 200 + 100}" y="${row * 200 + 52}" class="sector-highlight-label" text-anchor="middle">${esc(highlightSector)}</text>`;
+  }
+  return markup;
+}
+
+function operatorHolderLine(teamId, teamLabel) {
+  const holder = topOperatorHolder(state.datasets.operators || [], teamId, state.map);
+  if (!holder) {
+    return `No Operator holder recorded for ${esc(teamLabel)} on ${esc(state.map)} (n=0).`;
+  }
+  const rounds = holder.roundsPlayed != null
+    ? `${fmtNum(holder.roundsWithOperator)} of ${fmtNum(holder.roundsPlayed)} rounds`
+    : `${fmtNum(holder.roundsWithOperator)} rounds`;
+  return `Operator holder: <strong>${esc(holder.playerName)}</strong>, held it in ${rounds}`
+    + `${holder.roundsPlayed != null ? ` (n = ${fmtNum(holder.roundsPlayed)} rounds played)` : ""}, `
+    + `${fmtNum(holder.operatorKills)} Operator kills, ${fmtNum(holder.setups)} observed setup positions. `
+    + `Operator evidence covers the map, not the side filter.`;
+}
+
+function renderDecisionRoom() {
+  const c9 = cloud9Team();
+  const opponentName = teamName(state.teamId);
+  const sideLabel = state.side === "all" ? "Attack + Defense"
+    : state.side === "attack" ? "Attack" : "Defense";
+  $("#decision-title").textContent =
+    `Coach Decision Room: Cloud9 vs ${opponentName} · ${state.map}`;
+  $("#decision-context").textContent = `${state.map} · ${sideLabel}`;
+
+  const mirror = $("#decision-mirror");
+  const isMirror = !c9 || c9.id === state.teamId;
+  mirror.hidden = !isMirror;
+  if (isMirror) {
+    mirror.textContent = c9
+      ? "Cloud9 is selected as the opponent, so this is a mirror view. Pick another opponent team to compare two different rosters."
+      : "No Cloud9 team record is present in this dataset, so the matchup side is empty.";
+  }
+
+  const c9Points = c9 ? matchupPoints(c9.id) : [];
+  const oppPoints = matchupPoints(state.teamId);
+  $("#matchup-c9-label").textContent = `Cloud9 · ${state.map} · ${sideLabel}`;
+  $("#matchup-opp-label").textContent = `${opponentName} · ${state.map} · ${sideLabel}`;
+  const sharedMaxN = Math.max(1,
+    ...binPoints(c9Points, 50).map((b) => b.n),
+    ...binPoints(oppPoints, 50).map((b) => b.n));
+  $("#matchup-c9-svg").innerHTML = matchupHeatMarkup(c9Points, "mu-c9", null, sharedMaxN);
+  $("#matchup-opp-svg").innerHTML =
+    matchupHeatMarkup(oppPoints, "mu-opp", state.highlightSector, sharedMaxN);
+  $("#matchup-c9-evidence").innerHTML = c9Points.length
+    ? `<strong>n = ${fmtNum(c9Points.length)}</strong> sampled cast points shown for Cloud9.`
+    : "No sampled cast points for Cloud9 with these filters (n=0).";
+  $("#matchup-opp-evidence").innerHTML = oppPoints.length
+    ? `<strong>n = ${fmtNum(oppPoints.length)}</strong> sampled cast points shown for ${esc(opponentName)}.`
+    : `No sampled cast points for ${esc(opponentName)} with these filters (n=0).`;
+  const topSectors = (points) => {
+    const counts = new Map();
+    for (const pt of points) counts.set(sectorOf(pt.x, pt.y), (counts.get(sectorOf(pt.x, pt.y)) || 0) + 1);
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([sector, n]) => `${sector}: ${fmtNum(n)} of ${fmtNum(points.length)}`).join(", ");
+  };
+  if (c9Points.length) {
+    $("#matchup-c9-evidence").innerHTML += ` Top sectors: ${esc(topSectors(c9Points))}.`;
+  }
+  if (oppPoints.length) {
+    $("#matchup-opp-evidence").innerHTML += ` Top sectors: ${esc(topSectors(oppPoints))}.`
+      + (state.highlightSector ? ` Sector ${esc(state.highlightSector)} is highlighted.` : "");
+  }
+  $("#matchup-c9-operator").innerHTML = c9 ? operatorHolderLine(c9.id, "Cloud9") : "";
+  $("#matchup-opp-operator").innerHTML = operatorHolderLine(state.teamId, opponentName);
+
+  const deltas = sectorDeltas(c9Points, oppPoints).slice(0, 5);
+  $("#sector-deltas").innerHTML = deltas.length
+    ? `<table class="delta-table"><caption>Sector share difference, ${esc(opponentName)} minus Cloud9</caption>`
+      + `<thead><tr><th scope="col">Sector</th><th scope="col">Cloud9</th>`
+      + `<th scope="col">${esc(opponentName)}</th><th scope="col">Difference</th></tr></thead><tbody>`
+      + deltas.map((d) => `<tr><td><strong>${esc(d.sector)}</strong></td>`
+        + `<td>${fmtNum(d.nA)} of ${fmtNum(d.totalA)} · ${pct(d.shareA)}</td>`
+        + `<td>${fmtNum(d.nB)} of ${fmtNum(d.totalB)} · ${pct(d.shareB)}</td>`
+        + `<td>${d.delta >= 0 ? "+" : ""}${Math.round(d.delta * 100)} pts</td></tr>`).join("")
+      + `</tbody></table>`
+    : `<p class="muted">No sector difference can be computed because at least one sample is empty.</p>`;
+
+  const cards = (state.datasets["anti-strat"] || []).filter((c) =>
+    c.team_id === state.teamId && c.map === state.map);
+  const calls = rankCounterCalls(cards, 3);
+  const list = $("#counter-calls");
+  if (!calls.length) {
+    list.innerHTML = `<div class="empty-card">No counter calls for ${esc(opponentName)} on ${esc(state.map)} yet. `
+      + (cards.length
+        ? `Cards exist for this matchup, but none carries an explicit numerator and denominator, so no interval is invented for them.`
+        : `No tendency cards are recorded for this matchup in the shipped aggregates.`)
+      + ` Try another map.</div>`;
+    return;
+  }
+  list.innerHTML = calls.map((call, i) => {
+    const c = call.card;
+    const drawerId = `counter-evidence-${i + 1}`;
+    const sectorBtn = call.sector
+      ? `<button type="button" class="btn btn-ghost" data-highlight-sector="${esc(call.sector)}" `
+        + `aria-pressed="${state.highlightSector === call.sector}">`
+        + `${state.highlightSector === call.sector ? "Clear" : "Highlight"} sector ${esc(call.sector)}</button>`
+      : "";
+    return `<article class="counter-card${call.thin ? " counter-card--thin" : ""}">
+      <span class="counter-rank">CALL ${i + 1}</span>
+      <h4>${esc(c.tendency.replace("% of uses)", "% of rounds with this cast)"))}</h4>
+      ${call.thin ? `<span class="thin-badge">THIN SAMPLE</span>` : ""}
+      <p class="counter-evidence">n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds · ${pct(call.frequency)}`
+      + ` · nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}</p>
+      <p class="strat-response"><span class="resp-label">COUNTER CALL</span> ${esc(c.response)}</p>
+      <div class="counter-actions">${sectorBtn}
+        <button type="button" class="btn btn-ghost" data-evidence-toggle="${drawerId}" aria-expanded="false" aria-controls="${drawerId}" aria-label="Evidence for call ${i + 1}">Evidence</button>
+      </div>
+      <div id="${drawerId}" class="evidence-drawer" hidden>
+        <p><strong>Filter:</strong> ${esc(opponentName)} on ${esc(state.map)}. The card population is the shipped round population for this tendency; the side and round-time filters shape the two heatmaps above.</p>
+        <p><strong>Evidence:</strong> n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds, ${pct(call.frequency)}, nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}. Ranking uses the lower bound, and denominators under ${COUNTER_CALL_SAMPLE_FLOOR} rounds are demoted as thin. The interval is nominal and unadjusted: cards were selected from these same rounds, and rounds inside one game are not independent, so treat the interval as a ranking aid, not a guarantee.</p>
+        <p><strong>Denominator:</strong> ${call.sector
+          ? "all team rounds on this map. The headline share counts rounds with a cast from this sector among rounds with this cast, not individual uses."
+          : "rounds in which the named agent was played, on the side named in the headline when one is named. It is not all team rounds."}</p>
+        ${call.sector ? `<p><strong>Sector ${esc(call.sector)}:</strong> where the caster stood on the neutral A1 to E5 grid, not where the utility lands.</p>` : ""}
+        <p><strong>Estimate boundary:</strong> landing zones stay labelled ESTIMATE in the heatmap panel and are not part of this call. This is a frequency pattern from past rounds, not proof the counter changes the next round.</p>
+      </div>
+    </article>`;
+  }).join("");
+}
+
 /* ------------------------------------------------------------------ */
 /* Operator Profiler                                                   */
 /* ------------------------------------------------------------------ */
@@ -736,13 +922,24 @@ function topInsights() {
   const insights = [];
   const cards = (state.datasets["anti-strat"] || []).filter((c) =>
     c.team_id === state.teamId && c.map === state.map);
-  for (const c of cards.slice(0, 3)) {
+  for (const call of rankCounterCalls(cards, 3)) {
     insights.push({
-      text: c.tendency + " - " + c.response,
-      n: (c.numerator != null ? c.numerator : c.n),
-      freq: c.frequency,
-      denominator: (c.denominator != null ? c.denominator : null),
+      text: call.card.tendency.replace("% of uses)", "% of rounds with this cast)") + ": " + call.card.response,
+      n: call.numerator,
+      freq: call.frequency,
+      denominator: call.denominator,
+      ci: `Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}`,
     });
+  }
+  if (!insights.length) {
+    // Legacy or mock cards without explicit denominators stay visible as
+    // unranked evidence. No interval is invented for them.
+    for (const c of cards.slice(0, 3)) {
+      insights.push({
+        text: c.tendency.replace("% of uses)", "% of rounds with this cast)") + ": " + c.response,
+        n: c.n, freq: c.frequency, denominator: null, ci: null,
+      });
+    }
   }
   // Fill from operator profile if fewer than 3 cards
   if (insights.length < 3) {
@@ -777,7 +974,7 @@ function renderScoutCard() {
   } else {
     el.innerHTML = insights.map((ins, i) =>
       `<li><span class="insight-num">${i + 1}</span><span>${esc(ins.text)} `
-      + `<em class="evidence">n=${fmtNum(ins.n)}${ins.denominator ? " of " + fmtNum(ins.denominator) : ""}${ins.freq !== null && ins.freq !== undefined ? " · " + pct(ins.freq) : ""}</em></span></li>`).join("");
+      + `<em class="evidence">n=${fmtNum(ins.n)}${ins.denominator ? " of " + fmtNum(ins.denominator) : ""}${ins.freq !== null && ins.freq !== undefined ? " · " + pct(ins.freq) : ""}${ins.ci ? " · " + ins.ci : ""}</em></span></li>`).join("");
   }
   $("#scout-title").textContent =
     `SCOUT CARD: vs ${teamName(state.teamId)} · ${state.map}`;
@@ -793,6 +990,7 @@ function renderScoutCard() {
 
 function renderAll() {
   renderCoverage();
+  renderDecisionRoom();
   renderHeatmap();
   renderOperator();
   renderAntiStrat();

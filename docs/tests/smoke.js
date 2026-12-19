@@ -1,7 +1,7 @@
 /**
  * SIGHTLINE — jsdom end-to-end smoke test (rebuilt 24 Nov 2026).
  * Serves docs/ over a local HTTP server, loads the page in jsdom with
- * real aggregates, and runs 30 assertions mirroring docs/TESTING.md §5.
+ * real aggregates, and runs 34 assertions mirroring docs/TESTING.md §5.
  *
  * Usage: npm install   (once, in docs/tests/ — installs jsdom)
  *        node smoke.js [port]   (default port 8901)
@@ -209,21 +209,37 @@ async function main() {
     $$(".heat-cell", $("#heatmap-svg")).length > 0,
     `got ${$$(".heat-cell", $("#heatmap-svg")).length}`);
 
-  // ---- 28: team switch to Cloud9 ----------------------------------------
+  // ---- 28-31: coach decision room (Sentinels on Ascent) -----------------
+  check("28. decision room: Cloud9 vs Sentinels title",
+    $("#decision-title").textContent.includes("Cloud9 vs Sentinels"),
+    `got "${$("#decision-title").textContent}"`);
+  check("29. decision room: three counter calls",
+    $$(".counter-card").length === 3, `got ${$$(".counter-card").length}`);
+  check("30. decision room: Wilson interval with numerator and denominator",
+    /of \d+ rounds/.test($("#counter-calls").textContent)
+      && $("#counter-calls").textContent.includes("Wilson 95% CI"),
+    "missing evidence text");
+  const sectorBtn = $("[data-highlight-sector]");
+  if (sectorBtn) { sectorBtn.click(); await sleep(100); }
+  check("31. decision room: sector highlight renders on opponent map",
+    $$(".sector-highlight", $("#matchup-opp-svg")).length === 1,
+    `got ${$$(".sector-highlight", $("#matchup-opp-svg")).length}`);
+
+  // ---- 32: team switch to Cloud9 ----------------------------------------
   $("#filter-team").value = "79";
   fire($("#filter-team"), "change");
   await sleep(100);
-  check("28. team switch to Cloud9 updates context chip",
+  check("32. team switch to Cloud9 updates context chip",
     $("#current-context").textContent.includes("Cloud9"),
     `got "${$("#current-context").textContent}"`);
 
-  // ---- 29-30: final ------------------------------------------------------
-  check("29. 0 JS errors after all interactions", jsErrors.length === 0,
+  // ---- 33-34: final ------------------------------------------------------
+  check("33. 0 JS errors after all interactions", jsErrors.length === 0,
     jsErrors.map((e) => String(e && e.message || e)).join(" | "));
-  check(`30. coverage: ${fmt(META.events_processed)} events`, $("#cov-events").textContent.trim() === fmt(META.events_processed),
+  check(`34. coverage: ${fmt(META.events_processed)} events`, $("#cov-events").textContent.trim() === fmt(META.events_processed),
     `got "${$("#cov-events").textContent.trim()}"`);
 
-  console.log(`\nResult: ${passed}/30 passed, ${failed} failed`);
+  console.log(`\nResult: ${passed}/34 passed, ${failed} failed`);
   window.close();
   server.close();
   process.exit(failed ? 1 : 0);

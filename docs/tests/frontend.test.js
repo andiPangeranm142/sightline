@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const docs = path.join(__dirname, "..");
 const app = fs.readFileSync(path.join(docs, "js/app.js"), "utf8");
 const maps = fs.readFileSync(path.join(docs, "js/maps.js"), "utf8");
+const decision = fs.readFileSync(path.join(docs, "js/decision.js"), "utf8");
 
 function element() {
   const classes = new Set();
@@ -43,7 +44,7 @@ function setup() {
     querySelectorAll(selector) { return selector === ".bucket-toggle" ? buckets : []; },
   };
   const context = vm.createContext({ document, window: { print() {} }, console });
-  vm.runInContext(maps + "\n" + app, context);
+  vm.runInContext(maps + "\n" + decision + "\n" + app, context);
   return { context, document, buckets };
 }
 
@@ -400,4 +401,110 @@ test("reset restores team, map, and both toggles to defaults", async () => {
   assert.equal(document.querySelector("#toggle-selfscout").checked, false);
   assert.equal(document.body.classList.contains("self-scout-mode"), false);
   assert.equal(document.querySelector("#current-context").textContent, "Sentinels · Ascent");
+});
+
+
+test("Wilson interval brackets the frequency and rejects bad counts", () => {
+  const { wilsonInterval } = require("../js/decision.js");
+  const ci = wilsonInterval(34, 48);
+  assert.ok(ci.low < 34 / 48 && ci.high > 34 / 48);
+  assert.ok(ci.low > 0.55 && ci.low < 0.58, `low=${ci.low}`);
+  assert.equal(wilsonInterval(5, 0), null);
+  assert.equal(wilsonInterval(6, 5), null);
+  const perfect = wilsonInterval(19, 19);
+  assert.ok(perfect.high <= 1 && perfect.low > 0.8);
+});
+
+test("counter calls rank by Wilson lower bound and demote thin samples", () => {
+  const { rankCounterCalls } = require("../js/decision.js");
+  const cards = [
+    { tendency: "Thin perfect", numerator: 5, denominator: 5, response: "r" },
+    { tendency: "Strong backed", numerator: 34, denominator: 48, response: "r" },
+    { tendency: "Sector play casts concentrated in sector B2 (44% of uses)", numerator: 33, denominator: 108, response: "r" },
+    { tendency: "Broken", numerator: 9, denominator: 4, response: "r" },
+  ];
+  const calls = rankCounterCalls(cards, 3);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].card.tendency, "Strong backed");
+  assert.equal(calls[1].sector, "B2");
+  assert.equal(calls[2].thin, true);
+});
+
+test("sector deltas use each sample as its own denominator", () => {
+  const { sectorDeltas, sectorOf } = require("../js/decision.js");
+  assert.equal(sectorOf(0, 0), "A1");
+  assert.equal(sectorOf(999, 999), "E5");
+  const deltas = sectorDeltas(
+    [{ x: 10, y: 10 }, { x: 20, y: 20 }, { x: 900, y: 900 }],
+    [{ x: 900, y: 900 }, { x: 910, y: 910 }, { x: 920, y: 920 }, { x: 10, y: 10 }],
+  );
+  const e5 = deltas.find((d) => d.sector === "E5");
+  assert.equal(e5.nA, 1); assert.equal(e5.totalA, 3);
+  assert.equal(e5.nB, 3); assert.equal(e5.totalB, 4);
+  assert.ok(Math.abs(e5.delta - (0.75 - 1 / 3)) < 1e-9);
+  assert.equal(deltas[0].sector, "E5");
+});
+
+test("decision room renders matchup, deltas, and three ordered calls", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'opp'; state.map = 'Ascent'; state.side = 'all';
+    state.buckets = new Set(BUCKETS);
+    state.datasets = {
+      meta: { teams: [{ id: 'c9', name: 'Cloud9' }, { id: 'opp', name: 'Sentinels' }], players: [] },
+      heatmaps: [
+        { map: 'Ascent', team_id: 'c9', side: 'attack', round_time_bucket: '0-20s', x: 100, y: 100 },
+        { map: 'Ascent', team_id: 'opp', side: 'attack', round_time_bucket: '0-20s', x: 300, y: 300 },
+        { map: 'Ascent', team_id: 'opp', side: 'defense', round_time_bucket: '20-40s', x: 320, y: 310 },
+      ],
+      operators: [
+        { team_id: 'c9', player_name: 'OXY', maps: { Ascent: { rounds_with_operator: 12, rounds_played: 59, operator_kills: 9, setup_positions: [{}] } } },
+        { team_id: 'opp', player_name: 'zekken', maps: { Ascent: { rounds_with_operator: 9, rounds_played: 108, operator_kills: 8, setup_positions: [{}, {}] } } },
+      ],
+      'anti-strat': [
+        { team_id: 'opp', map: 'Ascent', tendency: 'Omen uses Shrouded Step in 71% of attack rounds', numerator: 34, denominator: 48, frequency: 0.708, response: 'Vary tempo.' },
+        { team_id: 'opp', map: 'Ascent', tendency: 'Razorvine casts concentrated in sector B2 (44% of uses)', numerator: 33, denominator: 108, frequency: 0.306, response: 'Pre-aim the sector.' },
+        { team_id: 'opp', map: 'Ascent', tendency: 'Deadlock uses Gravnet in 100% of rounds', numerator: 19, denominator: 19, frequency: 1, response: 'Vary routes.' },
+      ],
+    };
+    renderDecisionRoom();
+  `, context);
+  assert.match(document.querySelector("#decision-title").textContent, /Cloud9 vs Sentinels/);
+  assert.match(document.querySelector("#matchup-c9-evidence").innerHTML, /n = 1/);
+  assert.match(document.querySelector("#matchup-opp-evidence").innerHTML, /n = 2/);
+  assert.match(document.querySelector("#matchup-c9-operator").innerHTML, /OXY.*12 of 59/);
+  assert.match(document.querySelector("#sector-deltas").innerHTML, /B2/);
+  const calls = document.querySelector("#counter-calls").innerHTML;
+  assert.equal((calls.match(/CALL \d/g) || []).length, 3);
+  assert.match(calls, /n = 34 of 48 rounds · 71% · nominal Wilson 95% CI/);
+  assert.match(calls, /data-highlight-sector="B2"/);
+  assert.match(calls, /ESTIMATE/);
+  // Highlight state renders the sector box on the opponent map.
+  vm.runInContext("state.highlightSector = 'B2'; renderDecisionRoom();", context);
+  assert.match(document.querySelector("#matchup-opp-svg").innerHTML, /sector-highlight/);
+});
+
+
+test("ranking fills slots, keeps thin last, and empty samples give no delta", () => {
+  const { rankCounterCalls, sectorDeltas, wilsonInterval } = require("../js/decision.js");
+  const sector = (name, n, d) => ({
+    tendency: `${name} casts concentrated in sector B2 (50% of uses)`,
+    numerator: n, denominator: d, response: "r",
+  });
+  const many = rankCounterCalls([
+    { tendency: "Ability", numerator: 20, denominator: 25, response: "r" },
+    sector("One", 10, 40), sector("Two", 9, 40), sector("Three", 8, 40),
+  ], 3);
+  assert.equal(many.length, 3);
+  const thinMix = rankCounterCalls([
+    { tendency: "Thin", numerator: 5, denominator: 5, response: "r" },
+    { tendency: "Backed", numerator: 20, denominator: 30, response: "r" },
+    sector("Spatial", 33, 108),
+  ], 3);
+  assert.equal(thinMix[2].thin, true);
+  assert.deepEqual(sectorDeltas([], [{ x: 10, y: 10 }]), []);
+  assert.deepEqual(sectorDeltas([{ x: 10, y: 10 }], []), []);
+  assert.equal(wilsonInterval(1.5, 10), null);
+  assert.equal(wilsonInterval(5, 10, -1), null);
+  assert.equal(wilsonInterval(5, 10, NaN), null);
 });

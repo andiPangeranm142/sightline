@@ -1,6 +1,6 @@
 # SIGHTLINE
 
-**VALORANT tactical scouting console for coaches: opponent utility heatmaps, Operator profiling, and one-click anti-strat plans, built on professional match data.**
+**VALORANT tactical scouting console for coaches: a Cloud9 matchup decision room with three ordered counter calls, opponent utility heatmaps, Operator profiling, and one-click anti-strat plans, built on professional match data.**
 
 Built for [Cloud9 x JetBrains: Sky's The Limit Hackathon 2026](https://cloud9.devpost.com/), Category 1 (VALORANT Tactical Scouting, Utility Placement & Operator Profiler).
 
@@ -24,6 +24,7 @@ The application is plain HTML, CSS, and JavaScript. The JSON aggregates it needs
 
 ## What is included
 
+- Coach Decision Room: Cloud9 against the selected opponent on the same map and side, with two cast-point heatmaps, the largest sector differences, the Operator holder on each side, and three counter calls in order. Each call shows its numerator, denominator, frequency, and Wilson 95% confidence interval. Thin samples are demoted, and the strongest cast-sector call highlights its sector on the opponent map. An evidence drawer states the filter, the ranking rule, and the estimate boundary for every call.
 - Utility cast heatmaps by team, map, player, agent, ability, side, and round-time bucket, with sample sizes shown next to every insight.
 - Ballistic landing-zone estimates, clearly labelled as estimates rather than measured landing positions.
 - Operator profiles with observed ownership, setup positions, kills, and round context.

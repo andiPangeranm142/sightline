@@ -209,3 +209,30 @@ all `display: none` and only the scout panel shows; `page.pdf`
   landing-zone points, 0 out-of-range heatmap points (18,990 checked),
   `VALIDATION.md` byte counts match the actual files exactly,
   Indonesian-marker grep over `docs/` (excluding `data/`) — 0
+
+### Coach Decision Room checks (19 Dec 2026)
+
+- Frontend tests **17/17**: Wilson interval bounds and bad-count rejection,
+  counter call ranking by Wilson lower bound with thin-sample demotion and
+  the sector slot, sector delta denominators, and a rendered Cloud9 versus
+  Sentinels matchup with three ordered calls and sector highlight state.
+- jsdom smoke test **34/34**: the earlier 30 checks plus decision title,
+  three counter calls, Wilson interval evidence with numerator and
+  denominator, and sector highlight rendering on the opponent map.
+- Pipeline tests **58/58** plus 8 subtests. No aggregate changed: the six
+  shipped JSON files still total 8,019,764 bytes, under the 8,388,608-byte
+  hard budget, and no raw GRID data is in the repo.
+- Browser checks at desktop 1280px and mobile 390px: decision title
+  "Coach Decision Room: Cloud9 vs Sentinels · Ascent", calls Deadlock
+  Gravnet 19 of 19 (Wilson 95% CI 83% to 100%), Omen Shrouded Step 34 of
+  48 (57% to 82%), Razorvine sector B2 33 of 108 (23% to 40%); sample
+  sizes n = 16 for Cloud9 and n = 28 for Sentinels; Operator holders OXY
+  (12 of 59 rounds) and zekken (9 of 108 rounds); evidence drawer opens;
+  sector highlight renders and focus returns to its button; side filter
+  and Summit empty state behave; zero console or page errors; zero
+  horizontal overflow at both widths.
+- Print: the scout card PDF is one A4 page with the three counter calls
+  and their Wilson intervals.
+- Contrast on the panel background: primary text 15.44, muted 7.85,
+  accent 8.97, thin-sample label 11.02, counter-call label 9.80. All
+  above 4.5.

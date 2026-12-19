@@ -289,11 +289,49 @@ bracketing frame, the gap between the frames, and the record quality (see
 caveat 6.3). Map-based smokes, walls, drones, straight/moving projectiles,
 and teleports are NOT modelled (full list in `pipeline/landing.py`).
 
-### 5.6 Scout card: one-page export
+### 5.6 Coach Decision Room: matchup and ordered counter calls
 
-The scout card distills the current opponent+map into the top 3 insights
-(the first 3 anti-strat cards, filled from Operator profiles if fewer than
-3 cards exist), each with its evidence (`n`, frequency). A Print / Save PDF
+The decision room puts Cloud9 and the selected opponent on the same map
+and side. It reuses the shipped aggregates only, so the aggregate total
+stays 8,019,764 bytes, under the 8,388,608-byte hard budget:
+
+- Two cast-point heatmaps, one per team, filtered by map, side, and
+  round-time bucket. The points are the stored reservoir sample, and each
+  side states its shown sample size. On the default view (Sentinels,
+  Ascent, both sides) that is n = 16 sampled points for Cloud9 and
+  n = 28 for Sentinels, so the maps show where sampled casts fell, not a
+  complete cast census.
+- The largest sector differences on the neutral 5 by 5 grid (A1 to E5).
+  Each share uses that team's own shown sample as its denominator, and
+  the table prints both numerators and denominators, because a share
+  difference on n = 16 is weaker evidence than the same difference on a
+  larger sample.
+- The Operator holder on each side: the player with the most rounds
+  holding the Operator on that map, with rounds played, Operator kills,
+  and observed setup positions.
+- Three counter calls in order, ranked by the Wilson 95% lower bound of
+  each tendency frequency. A card whose denominator is under 15 rounds
+  is demoted below every card that clears that floor and labelled thin,
+  so a perfect frequency on five rounds cannot outrank a slightly lower
+  frequency backed by many more rounds. Card families measure against
+  different round populations (agent rounds, all team rounds, side
+  rounds), so when a cast-sector card exists the third call is the
+  strongest sector card: the coach always gets one spatial call, and
+  selecting it highlights that sector on the opponent heatmap. The sector
+  marks where the caster stood, not where the utility lands.
+- Every call carries an evidence drawer: the exact team and map filter,
+  numerator, denominator, frequency, Wilson 95% interval, the ranking
+  rule, and the estimate boundary. Landing zones stay labelled ESTIMATE
+  in the heatmap panel and are not part of a counter call. A call is a
+  frequency pattern from past rounds, not proof that the counter changes
+  the next round, and no coach or analyst has validated the calls yet.
+
+### 5.7 Scout card: one-page export
+
+The scout card distills the current opponent+map into the three ordered
+counter calls from the decision room (filled from Operator profiles if
+fewer than 3 cards exist), each with its evidence (numerator, denominator,
+frequency, and Wilson 95% interval). A Print / Save PDF
 button exports it via the browser's print flow. Landing zones are
 deliberately excluded from the card: estimates do not belong on a
 one-page handout without their confidence context.
@@ -432,6 +470,13 @@ bug: the data genuinely has nothing there.
   ESTIMATE labels visible, no non-English UI text, 13 maps in filter,
   all 13 maps render (label + zones), Bind teleporter link, Summit's
   7 zones, mobile hero stats wrap, zero console errors, zero page errors.
+- Decision room checks (19 Dec 2026): frontend tests 17 of 17, including
+  Wilson interval bounds, thin-sample demotion, sector-slot ranking,
+  sector delta denominators, and a rendered matchup with three ordered
+  calls; jsdom smoke 34 of 34, including the decision title, three calls,
+  interval evidence, and sector highlight; browser checks at desktop
+  1280px and mobile 390px with zero console or page errors and zero
+  horizontal overflow; the printed scout card is one A4 page.
 - `node --check` on all JS files, `python3 -m json.tool` on all 12 JSON
   files (6 real + 6 mock), HTTP 200 smoke test on every asset.
 

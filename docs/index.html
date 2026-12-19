@@ -75,7 +75,7 @@
     </svg>
     <p class="hero-kicker">Every insight backed by its sample size</p>
     <p class="hero-wordmark">SIGHTLINE</p>
-    <p class="hero-tagline">Opponent utility heatmaps, Operator sniper profiles, and data-driven anti-strat plans from GRID pro match data.</p>
+    <p class="hero-tagline">Cloud9 matchup heatmaps, three ordered counter calls with confidence intervals, Operator sniper profiles, and anti-strat plans from GRID pro match data.</p>
     <div class="hero-stats">
       <div class="hero-stat"><strong id="cov-series">…</strong><span>series</span></div>
       <div class="hero-stat"><strong id="cov-games">…</strong><span>games</span></div>
@@ -142,6 +142,48 @@
         Self-Scout Mode (C9)
       </label>
     </div>
+  </section>
+
+  <!-- ===== Coach Decision Room ===== -->
+  <section class="panel panel--decision" aria-label="Coach decision room">
+    <div class="panel-head">
+      <h2 id="decision-title">Coach Decision Room</h2>
+      <span id="decision-context" class="context-chip"></span>
+    </div>
+    <p class="panel-note">Cloud9 against the selected opponent on the same map and side.
+      Counter calls are ordered by the Wilson 95% lower bound of each tendency, thin
+      samples are demoted, and the third call is the strongest cast-sector pattern when one exists,
+      when one exists, so the coach gets a spatial call that highlights on the map.
+      Heatmap points are the stored reservoir sample, not every cast, and both maps
+      share one intensity scale. The side and round-time filters shape the two heatmaps;
+      counter calls and Operator holders cover the map, with each call naming its own
+      round population. Intervals are nominal and unadjusted.</p>
+    <div id="decision-mirror" class="empty-card" hidden></div>
+    <div class="matchup-grid">
+      <figure class="matchup-side">
+        <figcaption id="matchup-c9-label">Cloud9</figcaption>
+        <div class="map-frame">
+          <svg id="matchup-c9-svg" viewBox="0 0 1000 1000" role="img" aria-label="Cloud9 cast point heatmap for the matchup"></svg>
+        </div>
+        <p id="matchup-c9-evidence" class="evidence-line"></p>
+        <p id="matchup-c9-operator" class="muted small"></p>
+      </figure>
+      <figure class="matchup-side">
+        <figcaption id="matchup-opp-label">Opponent</figcaption>
+        <div class="map-frame">
+          <svg id="matchup-opp-svg" viewBox="0 0 1000 1000" role="img" aria-label="Opponent cast point heatmap for the matchup"></svg>
+        </div>
+        <p id="matchup-opp-evidence" class="evidence-line"></p>
+        <p id="matchup-opp-operator" class="muted small"></p>
+      </figure>
+    </div>
+    <h3>Largest sector differences</h3>
+    <p class="muted small">Share of each team sample in a 5 by 5 sector grid (A1 to E5).
+      A positive difference means the opponent casts from that sector more often than Cloud9
+      in the shown sample.</p>
+    <div id="sector-deltas"></div>
+    <h3>Three counter calls, in order</h3>
+    <div id="counter-calls" class="counter-grid"></div>
   </section>
 
   <!-- ===== Heatmap ===== -->
@@ -249,6 +291,7 @@
 </main>
 
 <script src="js/maps.js"></script>
+<script src="js/decision.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>
