@@ -881,14 +881,12 @@ function renderAntiStrat() {
     const c9 = c9TeamIds();
     cards = (state.datasets["self-scout"] || []).filter((c) =>
       c9.has(c.team_id) && c.map === state.map);
-    note.textContent = "Self-scout mode: the same analysis applied to Cloud9 itself. "
-      + "The cards below are C9's most readable patterns, with variation suggestions.";
+    note.textContent = "C9's most readable patterns, with variation suggestions.";
   } else {
     title.textContent = `Anti-Strat: vs ${teamName(state.teamId)} · ${state.map}`;
     cards = (state.datasets["anti-strat"] || []).filter((c) =>
       c.team_id === state.teamId && c.map === state.map);
-    note.textContent = "Rule-based responses from aggregate data (not LLM). "
-      + "Every card shows its tendency's sample size and frequency.";
+    note.textContent = "Rule-based responses from aggregate data (not LLM).";
   }
 
   if (!cards.length) {

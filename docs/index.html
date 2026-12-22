@@ -31,7 +31,6 @@
       </div>
     </div>
     <div class="topbar-right">
-      <p class="hackathon-tag">Cloud9 × JetBrains Hackathon 2026 · Category 1 (VAL/GC)</p>
       <span id="data-source-badge" class="badge">DATA: ...</span>
     </div>
   </div>
@@ -54,7 +53,7 @@
 <div id="error-state" class="state-panel state-panel--error" hidden>
   <h2>Data could not be loaded</h2>
   <p id="error-message"></p>
-  <p class="muted">Check your connection, then reload the page. Aggregates are read from <code>docs/data/*.json</code> with fallback to <code>docs/data/mock/*.json</code>.</p>
+  <p class="muted">Check your connection, then reload the page.</p>
 </div>
 
 <div id="data-errors" class="notice" hidden></div>
@@ -73,9 +72,8 @@
       <path d="M150 4v34M150 262v34M4 150h34M262 150h34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
       <path d="M52 52l18 18M230 52l-18 18M52 248l18-18M230 248l-18-18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
-    <p class="hero-kicker">Every insight backed by its sample size</p>
     <p class="hero-wordmark">SIGHTLINE</p>
-    <p class="hero-tagline">Cloud9 matchup heatmaps, three ordered counter calls with confidence intervals, Operator sniper profiles, and anti-strat plans from GRID pro match data.</p>
+    <p class="hero-tagline">Matchup heatmaps, counter calls, Operator profiles, and anti-strat plans from GRID pro match data. Every insight shows its sample size.</p>
     <div class="hero-stats">
       <div class="hero-stat"><strong id="cov-series">…</strong><span>series</span></div>
       <div class="hero-stat"><strong id="cov-games">…</strong><span>games</span></div>
@@ -150,14 +148,10 @@
       <h2 id="decision-title">Coach Decision Room</h2>
       <span id="decision-context" class="context-chip"></span>
     </div>
-    <p class="panel-note">Cloud9 against the selected opponent on the same map and side.
-      Counter calls are ordered by the Wilson 95% lower bound of each tendency, thin
-      samples are demoted, and the third call is the strongest cast-sector pattern when one exists,
-      when one exists, so the coach gets a spatial call that highlights on the map.
-      Heatmap points are the stored reservoir sample, not every cast, and both maps
-      share one intensity scale. The side and round-time filters shape the two heatmaps;
-      counter calls and Operator holders cover the map, with each call naming its own
-      round population. Intervals are nominal and unadjusted.</p>
+    <p class="panel-note">Counter calls rank by the Wilson 95% lower bound; thin samples are demoted.
+      Heatmaps show the stored reservoir sample on one shared scale and follow the side and
+      round-time filters. Calls and Operator holders cover the map; each call names its round
+      population. Intervals are nominal and unadjusted.</p>
     <div id="decision-mirror" class="empty-card" hidden></div>
     <div class="matchup-grid">
       <figure class="matchup-side">
@@ -178,9 +172,7 @@
       </figure>
     </div>
     <h3>Largest sector differences</h3>
-    <p class="muted small">Share of each team sample in a 5 by 5 sector grid (A1 to E5).
-      A positive difference means the opponent casts from that sector more often than Cloud9
-      in the shown sample.</p>
+    <p class="muted small">Positive means the opponent casts from that sector more often than Cloud9 (5 by 5 grid, A1 to E5).</p>
     <div id="sector-deltas"></div>
     <h3>Three counter calls, in order</h3>
     <div id="counter-calls" class="counter-grid"></div>
@@ -190,7 +182,6 @@
   <section class="panel panel--heatmap" aria-label="Utility heatmaps">
     <div class="panel-head">
       <h2>Utility Heatmaps: Cast Points</h2>
-      <span class="panel-note">Original schematic maps (zones) · client-side binning from cast points</span>
     </div>
     <div class="heatmap-layout">
       <div class="map-wrap">
@@ -207,18 +198,14 @@
           <span><i class="legend-dot legend-dot--high"></i> High</span>
           <span id="legend-lz"><i class="legend-dot legend-dot--lz"></i> Landing zone (ESTIMATE)</span>
         </div>
-        <p class="muted small">Landing-zone estimates follow team and map only. They are not filtered by player, agent, ability, side, or round time.</p>
       </div>
       <aside class="heatmap-side">
         <p id="heatmap-evidence" class="evidence-line"></p>
         <h3>Top abilities (active filters)</h3>
         <div id="top-abilities"></div>
-        <p class="muted small">Landing zones come from a simple ballistic projection
-          (position + aim direction + velocity from the ability supplement) and are ALWAYS marked
-          <strong>ESTIMATE</strong> with a confidence score, not measured positions.</p>
+        <p class="muted small">Landing-zone estimates follow team and map only. They are not filtered by player, agent, ability, side, or round time.
+          Ballistic projection, marked <strong>ESTIMATE</strong> with a confidence score, not measured positions.</p>
         <h3>Map data as text</h3>
-        <p class="muted small">Text version of the map above: the same cast points and
-          landing-zone estimates, readable without the graphic. Updates with the filters.</p>
         <div id="map-text-alt"></div>
       </aside>
     </div>
@@ -279,14 +266,14 @@
       <ol id="scout-insights" class="scout-insights"></ol>
       <footer class="scout-foot">
         <p id="scout-meta"></p>
-        <p class="muted small">Every insight above is backed by a sample size (n) and frequency from GRID aggregate data. Landing zones are estimates and are not included in this card.</p>
+        <p class="muted small">Landing-zone estimates are not included in this card.</p>
       </footer>
     </article>
   </section>
 
   <footer class="page-foot">
-    <p>SIGHTLINE · Cloud9 × JetBrains Hackathon 2026 · Data: GRID VALORANT (VCT Americas + Game Changers) ·
-      Original schematic maps, not Riot Games assets. VALORANT is a trademark of Riot Games, Inc.</p>
+    <p>Data: GRID VALORANT (VCT Americas + Game Changers). Original schematic maps, not Riot Games assets.
+      VALORANT is a trademark of Riot Games, Inc.</p>
   </footer>
 </main>
 
