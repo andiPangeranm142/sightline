@@ -4,12 +4,12 @@ Reads selected series from the GRID starter dataset (streaming `.zst`,
 never decompressed to disk) and writes the small aggregate JSON files the
 static frontend loads from ``docs/data/``:
 
-* ``meta.json`` — coverage, teams, players, maps (+bounds).
-* ``heatmaps.json`` — ability-cast points, normalised 0-1000.
-* ``operators.json`` — per-player Operator profiles.
-* ``anti-strat.json`` — rule-template anti-strat cards per team+map.
-* ``self-scout.json`` — same analysis for Cloud9 / Cloud9 GC only.
-* ``landing-zones.json`` — ESTIMATED landing zones for thrown abilities.
+* ``meta.json``: coverage, teams, players, maps (+bounds).
+* ``heatmaps.json``: ability-cast points, normalised 0-1000.
+* ``operators.json``: per-player Operator profiles.
+* ``anti-strat.json``: rule-template anti-strat cards per team+map.
+* ``self-scout.json``: same analysis for Cloud9 / Cloud9 GC only.
+* ``landing-zones.json``: ESTIMATED landing zones for thrown abilities.
 
 Usage (from the repo root)::
 
@@ -122,7 +122,7 @@ MAX_CARDS_PER_TEAM_MAP = 5
 
 # Buy phase is 30 s; a freezetime-end event is only trusted when it lands
 # 20-45 s after the round start (GRID `occurredAt` is occasionally delayed
-# by minutes — observed in the spike series, round 1).
+# by minutes: observed in the spike series, round 1).
 FREEZETIME_MIN_S = 20.0
 FREEZETIME_MAX_S = 45.0
 BUY_PHASE_S = 30.0
@@ -147,7 +147,7 @@ RESPONSE_TEMPLATES = {
         "into this trap zone."
     ),
     # Cast-sector cards (type 2): the sector marks where the caster stood
-    # when casting, NOT where the utility lands — so the response targets
+    # when casting, NOT where the utility lands: so the response targets
     # the thrower's angle, never a "trap zone".
     "cast-sector": (
         "Expect the cast from this sector: pre-aim the thrower's angle "
@@ -370,7 +370,7 @@ class Aggregator:
         self.rounds_team_map: Counter = Counter()       # (team, map) -> rounds
         self.rounds_team_map_side: Counter = Counter()  # (team, map, side) -> rounds
         # (team, player, map, round_no): rounds the player played for that
-        # team on that map — the denominator for Operator ownership rates.
+        # team on that map: the denominator for Operator ownership rates.
         self.rounds_player: Counter = Counter()
 
         # Ability tendencies: rounds with >=1 cast.
@@ -382,7 +382,7 @@ class Aggregator:
         self.agent_rounds: Counter = Counter()  # (team, map, agent, side)
 
         # Operator evidence. Counters are keyed by (team_id, player_id,
-        # map) — the team as observed at the time of the evidence — so a
+        # map): the team as observed at the time of the evidence: so a
         # player who changes teams gets one profile per team (review
         # finding #2). The meta registry below keeps the latest team
         # only; per-team identity lives in these counters.
@@ -497,7 +497,7 @@ class SeriesProcessor:
         self.round_key: tuple[str, int] | None = None
         # Round-start agent per player (finding #8): the denominator for
         # ability rates uses the `character` at round start, so the
-        # numerator must use the same snapshot — never an agent learned
+        # numerator must use the same snapshot: never an agent learned
         # from a later snapshot.
         self.round_agents: dict[str, str] = {}
         # Live game-clock state for round-time buckets (item 8): the last
@@ -709,7 +709,7 @@ class SeriesProcessor:
         above 45 can only be the live-round countdown, so it is trusted
         even when the phase tracker missed the 100-set event. Fallback:
         the envelope occurredAt relative to the round-proper start (the
-        old method — an estimate whenever occurredAt is delayed).
+        old method: an estimate whenever occurredAt is delayed).
 
         Returns (elapsed, method) with method "clock" or "fallback";
         elapsed is None only when neither source can time the cast.
@@ -800,13 +800,13 @@ class SeriesProcessor:
                         self.plant_clock = planted_at
                 elif etype in ("game-ended-round", "game-started-gameClock"):
                     # End-of-round / game-start snapshots: agent mapping +
-                    # Operator inventory evidence (no setup positions here —
+                    # Operator inventory evidence (no setup positions here,
                     # those come from round-start snapshots only).
                     # The actor of these events is the game itself; prefer
                     # its id over the (possibly stale) current game id.
                     # Verified against real data (series 2833629): the
                     # round actor id IS the game UUID, so the snapshot
-                    # actor id compares directly with self.game_id — no
+                    # actor id compares directly with self.game_id: no
                     # prefix stripping needed.
                     gid = (str(actor.get("id", ""))
                            if actor.get("type") == "game"
@@ -838,7 +838,7 @@ class SeriesProcessor:
                     # flushed round must not land in the next round).
                     # Anything else is a cross-game leak: skip the holder
                     # marking (team/player/agent mapping is still
-                    # registered — game_agents is keyed per game) and
+                    # registered: game_agents is keyed per game) and
                     # count the skipped snapshot.
                     round_matches = True
                     if etype == "game-ended-round":
@@ -893,10 +893,10 @@ class SeriesProcessor:
     def _handle_ability_cast(self, ev: dict[str, Any], occurred: Any) -> None:
         """Record one ability cast: heatmap point + tendency signal + join.
 
-        Finding #7: a cast is counted even when it has no coordinates —
+        Finding #7: a cast is counted even when it has no coordinates,
         only the spatial outputs (heatmap point, placement cell) require
         a position. Finding #8: the tendency counters use the round-start
-        agent and the attack/defense side only — the same population the
+        agent and the attack/defense side only: the same population the
         denominators measure. Casts outside that population are counted
         as excluded, never forced into a rate.
         """
@@ -959,7 +959,7 @@ class SeriesProcessor:
                 self.round_cells.add(
                     (team_id, self.map_name, ability, sector_label(nx, ny)))
         # Non-spatial tendency signals: the cast counts towards ability
-        # frequency even without coordinates — but only on the
+        # frequency even without coordinates: but only on the
         # denominator's population (finding #8). Anything outside it is
         # counted as excluded, not silently folded into a rate.
         excluded = False
@@ -993,7 +993,7 @@ class SeriesProcessor:
 
         A player-damaged-player event whose round delta lists the
         Operator as a damage source proves the actor held the Operator
-        this round — including rounds with Operator damage but no kill,
+        this round: including rounds with Operator damage but no kill,
         which the kill fallback cannot see. Tier: below inventory
         snapshots, above kills (see _mark_operator_holder).
         """
@@ -1106,8 +1106,8 @@ class SeriesProcessor:
         A missing events file is a hard failure (finding #10): it raises
         ``FileNotFoundError`` naming the file instead of returning False
         and letting the run silently produce partial aggregates. A missing
-        supplement file is not fatal — one series (2855902) has none
-        upstream — but it is recorded per series for the validation
+        supplement file is not fatal: one series (2855902) has none
+        upstream: but it is recorded per series for the validation
         report. Corrupt input raises ``InputIntegrityError`` (also fatal
         for the series; the driver records it and exits non-zero).
         """
@@ -1150,7 +1150,7 @@ def build_meta(agg: Aggregator, series_ids: list[str],
         "teams": teams,
         "players": players,
         "maps": maps,
-        # Extra (documented) fields — the frontend ignores unknown keys.
+        # Extra (documented) fields: the frontend ignores unknown keys.
         "series_ids": series_ids,
         "casts": {
             "seen": agg.casts_seen,
@@ -1244,7 +1244,7 @@ def build_operators(agg: Aggregator) -> list[dict[str, Any]]:
     """Per-(team, player) Operator profiles (only players with Op evidence).
 
     A player who changed teams gets one profile per team, each with that
-    team's own rounds — historical evidence is never attributed to the
+    team's own rounds: historical evidence is never attributed to the
     player's latest team. ``observed_ownership_by_round`` is the share of
     games in which the player held the Operator on that round number on
     that map (observed ownership, not purchases); ``rounds_played`` is
@@ -1351,7 +1351,7 @@ def generate_cards(agg: Aggregator,
 
     # Global baseline per (agent, ability): how often the ability is used
     # in rounds where the agent is played, across ALL teams+maps. A team
-    # tendency must beat this baseline by a clear margin — otherwise
+    # tendency must beat this baseline by a clear margin: otherwise
     # routine abilities (Astra placing stars, Vyse raising her wall) would
     # flood the cards at ~100% for every team. Abilities with a baseline
     # above 0.90 are ubiquitous mechanics, not tendencies.
@@ -1436,7 +1436,7 @@ def generate_cards(agg: Aggregator,
                     f"in {round(freq * 100)}% of rounds",
                     n, agent_rounds,
                     RESPONSE_TEMPLATES[ability_category(ability)])
-        # (2) Cast-sector clustering — the sector is where the caster
+        # (2) Cast-sector clustering: the sector is where the caster
         # stood when casting (cell_rounds keys on the actor's position),
         # NOT where the utility lands, so the label says "casts".
         for (t, m, ability, cell), n_cell in agg.cell_rounds.items():
@@ -1495,7 +1495,7 @@ def enforce_budget(outputs: dict[str, tuple[Any, bool]],
     downsampled first (they dominate the size), then landing zones.
     Downsampling is a DETERMINISTIC RANDOM subsample (``random.Random``
     with fixed seed ``DOWNSAMPLE_SEED``), not the old systematic stride
-    over the sorted list — taking every second sorted item is not a
+    over the sorted list: taking every second sorted item is not a
     uniform random sample (finding #9). Returns (final per-file sizes
     in bytes, halvings applied per file).
     """
@@ -1539,9 +1539,9 @@ def write_validation_md(path: str, agg: Aggregator,
                  if agg.suppl_in_grid else 0.0)
     total_bytes = sum(sizes.values())
     lines = [
-        "# SIGHTLINE — Validation Report (pipeline)",
+        "# SIGHTLINE: Validation Report (pipeline)",
         "",
-        f"Generated: {now_iso()} — run `python pipeline/aggregate.py` to regenerate.",
+        f"Generated: {now_iso()}: run `python pipeline/aggregate.py` to regenerate.",
         "",
         "## Coverage",
         "",
@@ -1633,7 +1633,7 @@ def write_validation_md(path: str, agg: Aggregator,
         f"{agg.ft_end_rejected}",
         f"- Rounds whose proper start came from a sane freezetime-end "
         f"event: {agg.rounds_ft_ok:,} of {agg.rounds_count:,} "
-        f"({(agg.rounds_ft_ok / agg.rounds_count if agg.rounds_count else 0.0):.1%} — the rest fell "
+        f"({(agg.rounds_ft_ok / agg.rounds_count if agg.rounds_count else 0.0):.1%}: the rest fell "
         "back to round start + 30 s under the old method)",
         f"- Buckets timed from the live game clock: "
         f"{agg.bucket_clock_used:,}; from the occurredAt fallback: "
@@ -1696,7 +1696,7 @@ def write_validation_md(path: str, agg: Aggregator,
         "- Landing zones are ballistic ESTIMATES with nominal projectile "
         "speeds, not measured trajectories. Confidence is an uncalibrated "
         "score from distance to the nearest bracketing frame, the gap "
-        "between the frames, and the record quality — capped at 0.75.",
+        "between the frames, and the record quality: capped at 0.75.",
         "- Operator ownership is evidenced by inventory snapshots and "
         "pickups, then by Operator damage, then by Operator kills as a "
         "documented fallback.",
@@ -1784,7 +1784,7 @@ def main(argv: list[str] | None = None) -> int:
         would mix aggregates from different inputs. ``--limit`` is
         deliberately NOT part of it: it is only a progress cap, and the
         resume logic (skip already-processed series) stays correct when
-        the limit grows between runs — which is how a long run is
+        the limit grows between runs: which is how a long run is
         resumed in chunks.
         """
         return {"data_dir": raw_dir,
@@ -1868,7 +1868,7 @@ def main(argv: list[str] | None = None) -> int:
             series_ids.append(series_id)
         done.add(series_id)
         if agg.series_processed % 25 == 0 or i == len(selected):
-            print(f"  [{i}/{len(selected)}] series {series_id} — "
+            print(f"  [{i}/{len(selected)}] series {series_id}: "
                   f"events={agg.events_processed:,} "
                   f"rounds={agg.rounds_count} casts={agg.casts_total:,}",
                   flush=True)
@@ -1878,7 +1878,7 @@ def main(argv: list[str] | None = None) -> int:
     # selected series (meta CSVs cover LoL + unselected VAL events too).
     # Teams/players seen in events were registered during processing; the
     # CSV preload above only fills names, so drop entries with no evidence.
-    # (Evidence = appearing in a round state or a cast/kill event — all of
+    # (Evidence = appearing in a round state or a cast/kill event: all of
     # those paths call register_team/register_player, which cannot be told
     # apart from the preload, so instead we intersect with observed ids.)
     # Observed ids are tracked implicitly: heatmaps + operators + cast
@@ -1920,7 +1920,7 @@ def main(argv: list[str] | None = None) -> int:
     outputs["meta.json"][0]["heatmap_sampling"]["points_kept"] = heatmap_kept
     sizes["meta.json"] = json_size(outputs["meta.json"][0], False)
 
-    # Finding #11: if the budget cannot be met, stop BEFORE writing —
+    # Finding #11: if the budget cannot be met, stop BEFORE writing,
     # never publish aggregates that violate the size contract.
     total = sum(sizes.values())
     if total > args.budget:

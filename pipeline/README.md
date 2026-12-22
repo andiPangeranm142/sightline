@@ -1,4 +1,4 @@
-# SIGHTLINE — aggregation pipeline
+# SIGHTLINE: aggregation pipeline
 
 Python pipeline that turns raw GRID VALORANT data (streaming `.zst`,
 never fully decompressed) into small JSON aggregates in `docs/data/`
@@ -69,32 +69,32 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
 |---|---|
 | `meta.json` | `{generated_at, series_count, games_count, rounds_count, events_processed, teams: [{id, name}], players: [{id, name, team_id}], maps: [{name, bounds}], series_ids, heatmap_sampling, casts: {seen, with_position, without_position, no_map_context, without_position_by_ability}, excluded_from_ability_rates: {unknown_agent, unknown_side, total}, round_time_buckets: {method, clock_used, fallback_occurredAt, clock_unusable_zero/missing/invalid/phase_unknown, rounds_with_freezetime_end, rounds_total}, operator_evidence: {rounds_from_inventory, rounds_from_damage_only, rounds_from_kill_only, operator_damage_events}, input_integrity: {series_failed, failures, series_missing_supplement, envelope_sequence_gaps, envelopes_checked, invalid_coord_points, supplement_invalid_records, supplement_gap_exceeded}, ...}` |
 | `heatmaps.json` | Array of cast points `{map, team_id, player_id, agent, ability, side, x, y, round_time_bucket}`. `side`: `attack`/`defense`. Buckets: `0-20s`/`20-40s`/`40-60s`/`60s+`/`unknown`, timed from the live seriesState game clock when usable, `occurredAt` fallback otherwise (see caveats). |
-| `operators.json` | Array with one profile per (team, player) `{player_id, player_name, team_id, maps: {map: {rounds_played, rounds_with_operator, operator_kills, observed_ownership_by_round: {round_number: rate}, setup_positions: [{x, y, side}]}}}` — a player who changed teams gets one profile per team. |
-| `anti-strat.json` | Array `{team_id, map, tendency, n, numerator, denominator, frequency, response}` — responses from rule templates, not an LLM. Numerator and denominator are measured on the same population (round-start agent, attack/defense side), so `frequency` never exceeds 1.0. |
+| `operators.json` | Array with one profile per (team, player) `{player_id, player_name, team_id, maps: {map: {rounds_played, rounds_with_operator, operator_kills, observed_ownership_by_round: {round_number: rate}, setup_positions: [{x, y, side}]}}}`: a player who changed teams gets one profile per team. |
+| `anti-strat.json` | Array `{team_id, map, tendency, n, numerator, denominator, frequency, response}`: responses from rule templates, not an LLM. Numerator and denominator are measured on the same population (round-start agent, attack/defense side), so `frequency` never exceeds 1.0. |
 | `self-scout.json` | Same format, Cloud9 (`79`) + Cloud9 GC (`3429`) only. |
-| `landing-zones.json` | Array `{map, team_id, player_id, ability, cast_x, cast_y, est_x, est_y, confidence, method}` — **ESTIMATES** (see caveats). Confidence is an uncalibrated score (cap 0.75) from distance to the nearest bracketing frame, the gap between the frames, and the record quality. |
+| `landing-zones.json` | Array `{map, team_id, player_id, ability, cast_x, cast_y, est_x, est_y, confidence, method}`: **ESTIMATES** (see caveats). Confidence is an uncalibrated score (cap 0.75) from distance to the nearest bracketing frame, the gap between the frames, and the record quality. |
 
 ## How it works
 
-1. **Selection** — `select_series()` filters `val/series.csv` (see
+1. **Selection**: `select_series()` filters `val/series.csv` (see
    `SELECTION.md`).
-2. **Events pass (per series)** — streaming `.zst`: track the active
+2. **Events pass (per series)**: streaming `.zst`: track the active
    game/map/round, player snapshots at `game-started-round` (agent from
    `character`, Operator inventory, positions), cast points at
    `player-used-ability`, Operator kills at `player-killed-player`,
    pickups at `player-pickedUp-item`. Per-round signals (casts,
    placement cells, Operator holder) are flushed when the next round
    starts.
-3. **Supplement pass (per series)** — join `grid_event_id` →
+3. **Supplement pass (per series)**: join `grid_event_id` →
    `player-used-ability` (only records with `in_grid=true`); for
    throwable abilities, ballistic projection → `landing-zones.json`.
-4. **Aggregation** — anti-strat/self-scout cards from per-round counters;
+4. **Aggregation**: anti-strat/self-scout cards from per-round counters;
    Operator profiles from ownership evidence; heatmaps/landing zones via
    per-map reservoir sampling (cap 3000/250, seed 42) + deterministic
    random subsampling (seed 42) if the total exceeds the 8 MB budget.
-5. **Validation** — numbers written to `VALIDATION.md`.
+5. **Validation**: numbers written to `VALIDATION.md`.
 
-## Data caveats (honest — read before using the aggregates)
+## Data caveats (honest: read before using the aggregates)
 
 1. **Round-time buckets are timed from the live game clock, with an
    `occurredAt` fallback.** GRID provides no reliable per-event round
@@ -104,8 +104,8 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
    after plant; phase tracked from `game-set-gameClock` events).
    1,343,935 of 1,409,503 casts (95.35%) use the clock; 65,568 (4.65%)
    fall back to envelope `occurredAt` relative to the proper round
-   start (end of freezetime when that event looks sane — 20–45 seconds
-   after the round started — otherwise round start + 30 seconds).
+   start (end of freezetime when that event looks sane: 20–45 seconds
+   after the round started: otherwise round start + 30 seconds).
    Casts during the buy phase count as `0-20s`. `occurredAt` is
    sometimes delayed (observed: freezetime-end of round 1 in series
    2841238 delayed 131 seconds), so a small fraction of fallback-bucket
@@ -134,7 +134,7 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
    6 Dec 2026 run).
    `observed_ownership_by_round[round_number]`
    = share of games in which the player held the Operator on that round
-   number on that map — it measures observed ownership, not purchases.
+   number on that map: it measures observed ownership, not purchases.
    `rounds_played` is the denominator for `rounds_with_operator` (rounds
    the player played for that team on that map). Setup positions are
    reservoir-sampled observations, deduplicated by (x, y, side) within the
@@ -143,7 +143,7 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
    and counted in `VALIDATION.md` as skipped cross-game snapshots.
 4. **Anti-strat cards: ability frequency is measured against rounds in
    which the team played that agent** (not all rounds), and must beat the
-   global baseline for the (agent, ability) pair by ≥ 0.15 — so routine
+   global baseline for the (agent, ability) pair by ≥ 0.15: so routine
    abilities (Astra placing a star every round) do not become
    "tendencies". Abilities with baseline > 0.90 are excluded. Numerator
    and denominator are measured on the same population (round-start
@@ -157,7 +157,7 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
    per-map reservoir sample is stored (cap 3000/map) to keep the total
    ≤ 8 MB. Total vs stored counts are recorded in
    `meta.json.heatmap_sampling`. The reservoir is uniform random (seed 42)
-   — the per-team/ability distribution in the sample follows the original
+  : the per-team/ability distribution in the sample follows the original
    distribution. If the total would still exceed the budget, the sample
    is halved by deterministic random subsampling (seed 42: a random
    sample of half the points, re-sorted into canonical order), not by
@@ -167,7 +167,7 @@ bytes (8 MiB hard budget); the shipped aggregates total 8,019,764 bytes
    snapshot in a game (rare), the agent is recorded as `unknown`.
 7. **Team/player names** come from events; when absent from events, they
    are filled in from `meta/*.csv`. Team names in events sometimes carry a
-   `(2)` suffix (GRID's marker for the second team in a series) — names
+   `(2)` suffix (GRID's marker for the second team in a series): names
    from the meta CSVs (without suffix) take precedence when available.
 8. **Input integrity.** Every input file is validated before it is
    trusted: the stream must end exactly at a zstd frame boundary

@@ -1,9 +1,9 @@
 /**
- * SIGHTLINE — jsdom end-to-end smoke test (rebuilt 24 Nov 2026).
+ * SIGHTLINE: jsdom end-to-end smoke test (rebuilt 24 Nov 2026).
  * Serves docs/ over a local HTTP server, loads the page in jsdom with
  * real aggregates, and runs 34 assertions mirroring docs/TESTING.md §5.
  *
- * Usage: npm install   (once, in docs/tests/ — installs jsdom)
+ * Usage: npm install   (once, in docs/tests/: installs jsdom)
  *        node smoke.js [port]   (default port 8901)
  */
 "use strict";
@@ -35,11 +35,11 @@ const fmt = (n) => Number(n).toLocaleString("en-US");
 const SENTINELS_ID = (META.teams.find((t) => t.name === "Sentinels") || {}).id;
 const C9_IDS = new Set(META.teams.filter((t) => t.name === "Cloud9" || t.name === "Cloud9 GC").map((t) => t.id));
 // Filtered cast points for the default view (Sentinels / Ascent, all
-// round-time buckets — the app excludes the "unknown" bucket by default).
+// round-time buckets: the app excludes the "unknown" bucket by default).
 const DEFAULT_POINTS = HEAT.filter((p) =>
   p.map === "Ascent" && p.team_id === SENTINELS_ID
   && ["0-20s", "20-40s", "40-60s", "60s+"].includes(p.round_time_bucket));
-// Non-empty 20x20 bins (cell 50, last bin index 19) — mirrors binPoints().
+// Non-empty 20x20 bins (cell 50, last bin index 19): mirrors binPoints().
 const DEFAULT_BINS = new Set(DEFAULT_POINTS.map((p) =>
   `${Math.min(19, Math.max(0, Math.floor(p.x / 50)))},${Math.min(19, Math.max(0, Math.floor(p.y / 50)))}`));
 
@@ -198,7 +198,7 @@ async function main() {
   check("26. Summit: 7 zones", $$(".map-zone", $("#heatmap-svg")).length === 7,
     `got ${$$(".map-zone", $("#heatmap-svg")).length}`);
 
-  // ---- 27: numbers mode (back on Ascent — Summit has 0 points) ---------
+  // ---- 27: numbers mode (back on Ascent: Summit has 0 points) ---------
   $("#filter-map").value = "Ascent";
   fire($("#filter-map"), "change");
   await sleep(100);

@@ -1,9 +1,9 @@
 /* ==================================================================
-   SIGHTLINE — C9 VALORANT Tactical Scouting Console
-   PREMIUM REDESIGN (visual-upgrade branch, staged — NOT YET APPLIED)
+   SIGHTLINE: C9 VALORANT Tactical Scouting Console
+   PREMIUM REDESIGN (visual-upgrade branch, staged: NOT YET APPLIED)
    Broadcast / pro-team war-room look: deep-space navy, Cloud9 blue
    glow, glass panels, gradient wordmark, animated heatmap.
-   System font stack only — fully self-contained, no CDN.
+   System font stack only: fully self-contained, no CDN.
    Every selector the app logic and jsdom tests rely on is preserved:
    ids, .heat-blob/.heat-cell, .map-zone, .map-name-label, .stat-row,
    .kpi, .bar-col, .strat-card, .bucket-toggle.active, toggle rules,
@@ -364,7 +364,7 @@ main {
 }
 
 /* Section number chips (01-05) before each panel heading.
-   NOTE: no `content` here on purpose — the base rule has HIGHER
+   NOTE: no `content` here on purpose: the base rule has HIGHER
    specificity than the per-section rules below, so a `content: ""` here
    would override the numbers. Content comes only from the specific rules. */
 .panel[class*="panel--"] .panel-head h2::before {
@@ -612,7 +612,7 @@ body.self-scout-mode .filter-panel { border-color: rgba(124, 92, 255, 0.6); }
 .legend-dot--high { background: #ff4d4d; box-shadow: 0 0 8px rgba(255, 77, 77, 0.8); }
 .legend-dot--lz { background: transparent; border: 2px dashed #b78bff; }
 .legend-dot--def { background: #35c4ff; box-shadow: 0 0 8px rgba(53, 196, 255, 0.8); }
-/* Attack setups are diamonds on the map (not just orange) — the legend
+/* Attack setups are diamonds on the map (not just orange): the legend
    mirrors that shape so the encoding is readable without colour. */
 .legend-dot--atk { background: #ff9f2e; box-shadow: 0 0 8px rgba(255, 159, 46, 0.8); border-radius: 2px; transform: rotate(45deg); }
 
@@ -638,7 +638,7 @@ body.self-scout-mode .filter-panel { border-color: rgba(124, 92, 255, 0.6); }
   text-shadow: 0 2px 14px rgba(56, 200, 255, 0.45);
 }
 .map-corridor { stroke: #2c4568; stroke-width: 10; stroke-linecap: round; fill: none; }
-/* Dotted teleporter link (Bind) — distinct from solid corridors. */
+/* Dotted teleporter link (Bind): distinct from solid corridors. */
 .map-corridor--tp { stroke: #7c5cff; stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; opacity: 0.85; }
 .map-spawn circle { fill: #16263f; stroke: #3a5a8c; stroke-width: 2; }
 .map-spawn--defense circle { stroke: #38c8ff; }
@@ -1049,7 +1049,7 @@ body.self-scout-mode .freq-badge {
   height: 4px;
   background: linear-gradient(90deg, #0090d5, #38c8ff 55%, #7c5cff);
 }
-/* .muted is pale blue-grey — unreadable on the white card. Darken it. */
+/* .muted is pale blue-grey: unreadable on the white card. Darken it. */
 .scout-card .muted { color: #475467; }
 .scout-card-head {
   display: flex;
@@ -1155,7 +1155,7 @@ body.self-scout-mode .freq-badge {
   .scout-card::before { display: none; }
   /* Browsers strip backgrounds when printing by default: the numbered
      badges are white text on a gradient, so without a background the
-     numbers vanish. In print they become dark numerals in a dark ring —
+     numbers vanish. In print they become dark numerals in a dark ring,
      readable with or without background printing. */
   .insight-num {
     background: none !important;

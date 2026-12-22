@@ -1,6 +1,6 @@
 """Landing-zone estimation for thrown (projectile) abilities.
 
-Model (simple ballistic projection — an ESTIMATE, never a ground truth):
+Model (simple ballistic projection: an ESTIMATE, never a ground truth):
 
 * Launch point = supplement ``interpolated.position`` (3D, GRID units).
 * Initial velocity = ``view`` (unit aim vector) * nominal projectile speed
@@ -12,11 +12,11 @@ Model (simple ballistic projection — an ESTIMATE, never a ground truth):
   caster's eye level). Flights exceeding ``MAX_FLIGHT_S`` are discarded.
 * The result is clamped to the map bounds and reported with a confidence
   score derived from the supplement record's ``quality``, its distance to
-  the nearest bracketing frame (``interpolated.weight`` — symmetric in
+  the nearest bracketing frame (``interpolated.weight``: symmetric in
   ``weight`` and ``1 - weight``), and the gap between the bracketing
   frames. The score is an UNCALIBRATED heuristic, capped at 0.75.
 
-Nominal speeds are modelling assumptions, NOT measured VALORANT constants —
+Nominal speeds are modelling assumptions, NOT measured VALORANT constants,
 GRID does not publish per-ability projectile speeds. Confidence is capped
 at 0.75 for this reason. Abilities whose trajectory is not a simple
 ballistic arc (map-targeted smokes, walls, drones, steered projectiles,
@@ -43,10 +43,10 @@ METHOD = (
 # ability_id -> (nominal speed in GRID units/s, class label).
 # Only thrown projectiles with a ballistic arc belong here.
 THROWABLE_ABILITIES: dict[str, tuple[float, str]] = {
-    # Sova — darts fly fast and flat.
+    # Sova: darts fly fast and flat.
     "recon-bolt": (2000.0, "dart"),
     "shock-bolt": (2000.0, "dart"),
-    # KAY/O — thrown grenade / knife / flash.
+    # KAY/O: thrown grenade / knife / flash.
     "frag-ment": (1100.0, "grenade"),
     "zero-point": (1400.0, "knife"),
     "flash-drive": (1400.0, "flash"),
@@ -56,10 +56,10 @@ THROWABLE_ABILITIES: dict[str, tuple[float, str]] = {
     "paint-shells": (1100.0, "grenade"),
     "nanoswarm": (1100.0, "grenade"),
     "blast-pack": (1100.0, "satchel"),
-    # Fade — thrown orbs.
+    # Fade: thrown orbs.
     "haunt": (1300.0, "orb"),
     "seize": (1300.0, "orb"),
-    # Deadlock / Gekko / Tejo — thrown grenades.
+    # Deadlock / Gekko / Tejo: thrown grenades.
     "gravnet": (1100.0, "grenade"),
     "mosh-pit": (1100.0, "grenade"),
     "dizzy": (1300.0, "orb"),
@@ -112,7 +112,7 @@ def confidence_for(record: dict[str, Any]) -> float:
     * Up to 0.25 from how close the cast is to the nearest bracketing
       frame: ``weight`` is the cast's fractional position between
       ``frame_before`` and ``frame_after``, so distance to the nearest
-      frame is ``min(weight, 1 - weight)`` — 0 exactly on a frame, 0.5
+      frame is ``min(weight, 1 - weight)``: 0 exactly on a frame, 0.5
       midway. Weights 0.04 and 0.96 score IDENTICALLY (both 0.04 from a
       frame); the old code scored them 0.01 vs 0.24. The term is scaled
       by the gap factor (long bracketing gaps = more drift).
@@ -146,7 +146,7 @@ def project_landing(
 
     Returns None when the view vector is degenerate (zero-length), the
     ability is unsupported, or the flight does not reach the assumed ground
-    in time — the caller then skips the record.
+    in time: the caller then skips the record.
     """
     spec = THROWABLE_ABILITIES.get(ability_id)
     if spec is None:

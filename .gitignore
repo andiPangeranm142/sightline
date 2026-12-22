@@ -1,4 +1,4 @@
-# GRID raw data — hackathon-only license, NEVER commit raw or extracted data
+# GRID raw data: hackathon-only license, NEVER commit raw or extracted data
 data/raw/
 data/extracted/
 *.zst

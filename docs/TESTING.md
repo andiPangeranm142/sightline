@@ -1,4 +1,4 @@
-# SIGHTLINE — Testing Notes
+# SIGHTLINE: Testing Notes
 
 ## Running locally
 
@@ -8,27 +8,27 @@ python3 -m http.server 8000
 # open http://127.0.0.1:8000/
 ```
 
-No build step, no CDN dependencies — all files self-contained.
+No build step, no CDN dependencies: all files self-contained.
 Data is read from `data/*.json` (pipeline aggregates) with automatic
 per-file fallback to `data/mock/*.json`. Flag `USE_MOCK` in `js/data.js`
 (`false` = try real data first; `true` = always mock).
 
-## Test results — 23 Nov 2026 (~06:00 WIB, frontend worker)
+## Test results: 23 Nov 2026 (~06:00 WIB, frontend worker)
 
-### 1. JavaScript syntax — `node --check` ✅
-- `js/maps.js` — OK
-- `js/data.js` — OK
-- `js/app.js` — OK
+### 1. JavaScript syntax: `node --check` ✅
+- `js/maps.js`: OK
+- `js/data.js`: OK
+- `js/app.js`: OK
 
-### 2. Mock JSON validation — `python3 -m json.tool` ✅
-- `data/mock/meta.json` — OK (3 teams, 15 players, 2 maps)
-- `data/mock/heatmaps.json` — OK (304 cast points)
-- `data/mock/operators.json` — OK (2 player profiles)
-- `data/mock/anti-strat.json` — OK (4 cards)
-- `data/mock/self-scout.json` — OK (2 cards)
-- `data/mock/landing-zones.json` — OK (3 estimated zones)
+### 2. Mock JSON validation: `python3 -m json.tool` ✅
+- `data/mock/meta.json`: OK (3 teams, 15 players, 2 maps)
+- `data/mock/heatmaps.json`: OK (304 cast points)
+- `data/mock/operators.json`: OK (2 player profiles)
+- `data/mock/anti-strat.json`: OK (4 cards)
+- `data/mock/self-scout.json`: OK (2 cards)
+- `data/mock/landing-zones.json`: OK (3 estimated zones)
 
-### 3. HTTP smoke test — `python3 -m http.server` + curl ✅
+### 3. HTTP smoke test: `python3 -m http.server` + curl ✅
 All assets returned HTTP 200:
 - `/`, `/index.html`, `/css/style.css`
 - `/js/maps.js`, `/js/data.js`, `/js/app.js`
@@ -36,17 +36,17 @@ All assets returned HTTP 200:
   `/data/mock/operators.json`, `/data/mock/anti-strat.json`,
   `/data/mock/self-scout.json`, `/data/mock/landing-zones.json`
 - `/data/meta.json` returned 404 as expected (pipeline aggregates did
-  not exist yet) — the loader's mock fallback handled the case.
+  not exist yet): the loader's mock fallback handled the case.
 
-## Test results — 23 Nov 2026 (~06:50 WIB, integration)
+## Test results: 23 Nov 2026 (~06:50 WIB, integration)
 
 ### 4. Syntax + JSON re-check after integration ✅
-- `node --check` on all 3 JS files — OK
-- All 12 JSON files under `docs/data/` (6 real + 6 mock) — valid
-- Repo-wide Indonesian-language scan — clean (all user-facing text is
+- `node --check` on all 3 JS files: OK
+- All 12 JSON files under `docs/data/` (6 real + 6 mock): valid
+- Repo-wide Indonesian-language scan: clean (all user-facing text is
   English; 1,707 cards translated, 0 markers left)
 
-### 5. jsdom end-to-end smoke test — 30/30 assertions ✅
+### 5. jsdom end-to-end smoke test: 30/30 assertions ✅
 Script: `docs/tests/smoke.js` (committed 24 Nov 2026; previously only at
 `/tmp/jsdom-test/smoke.js`). Run `npm install` once in `docs/tests/`,
 then `node smoke.js` (jsdom 31, page served over HTTP, real aggregates
@@ -55,7 +55,7 @@ time, so the test stays valid when the aggregates are regenerated. Covered
 (last verified 6 Dec 2026, 857-series aggregates):
 - App loads with 0 JS errors; error state hidden; main visible
 - Coverage header from real meta: 857 series / 2,168 games / 43,032 rounds
-- Badge: `DATA: LIVE — GRID aggregates`
+- Badge: `DATA: LIVE: GRID aggregates`
 - Team filter: 160 teams, default Sentinels (id `1079`); map filter:
   13 maps, default Ascent
 - Heatmap renders (20 blobs/cells for Sentinels/Ascent); evidence line
@@ -69,10 +69,10 @@ time, so the test stays valid when the aggregates are regenerated. Covered
 - 0 JS errors after all interactions
 
 Known data quirk (not a bug): Sentinels have **0 cast points on Summit**
-(991 total points on that map) — the empty state is correct behaviour
+(991 total points on that map): the empty state is correct behaviour
 there. The numbers-mode assertion runs on Ascent for this reason.
 
-### 5b. Re-run after 24 Nov 2026 aggregate regeneration — 30/30 ✅
+### 5b. Re-run after 24 Nov 2026 aggregate regeneration: 30/30 ✅
 After the Junie-review fixes (cast-sector card labels, heatmap binning
 cap, non-ballistic landing zones removed) and a full pipeline
 regeneration (152,876 projections, 3,250 stored zones, 0 non-ballistic),
@@ -84,7 +84,7 @@ team/map with the most boundary points, 54): 153 → 146 blobs, all
 centres/cells/labels inside 0–1000, 0 JS errors
 (one-off script, not committed: `/tmp/jsdom-test/check-binning.js`).
 
-### 5c. Re-run after 6 Dec 2026 regeneration (857 series + review fixes) — 30/30 ✅
+### 5c. Re-run after 6 Dec 2026 regeneration (857 series + review fixes): 30/30 ✅
 After the Junie-review High findings were fixed (team-scoped Operator
 profiles, cross-game snapshot validation, explicit card
 numerator/denominator, honest Operator labels) and the aggregates were
@@ -102,19 +102,19 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
 ## Verified in a real browser (23 Nov 2026)
 - **Visual appearance** (SVG heatmap rendering, responsive layout,
   design quality): Playwright suite `~/workspace/cloud9/visual-qa/verify-upgrade.js`
-  — **14/14 checks passed** (hero + stats from data, ESTIMATE labels,
+ : **14/14 checks passed** (hero + stats from data, ESTIMATE labels,
   all 13 maps render, zero horizontal overflow at 1280px and 390px,
   zero console/page errors). Re-run 24 Nov 2026 after the aggregate
   regeneration + binning fix: **14/14 again**.
 - **GitHub Pages live**: Pages build `built`; the live URL serves the app
   with real data (DATA: LIVE badge, hero stats 857/2,168/43,032/3,494,416).
 
-## Test results — 6 Dec 2026 (~17:00 WIB, frontend worker — Phase 2 items 6 + 7)
+## Test results: 6 Dec 2026 (~17:00 WIB, frontend worker: Phase 2 items 6 + 7)
 
 ### 6. Demo accessibility (Junie frontend findings #5, #6) ✅
 - **Text alternative for the heatmap + landing zones** (`#map-text-alt`,
   in the heatmap aside under "Map data as text"): a summary line
-  (`n = X` cast points, `Y` landing zones estimated) plus two tables —
+  (`n = X` cast points, `Y` landing zones estimated) plus two tables,
   "Top heat areas" (grid centre, cast points, share; top 5 bins of the
   same 50-unit binning the graphic uses) and "Top landing zones"
   (ability, ESTIMATE confidence as text, cast point → estimated landing
@@ -132,7 +132,7 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
 - **Operator markers differ by shape as well as colour**: defense setups
   stay circles, attack setups are now diamonds (`<polygon>`), each
   carrying `data-marker-shape="circle|diamond"` and a
-  `<title>Operator setup — defense|attack side</title>`; the legend
+  `<title>Operator setup: defense|attack side</title>`; the legend
   mirrors the shapes ("Defense setups (circle)" / "Attack setups
   (diamond)", diamond swatch via `rotate(45deg)`).
 - **Haven ESTIMATE-label clipping fixed** (pre-existing nit since v1):
@@ -150,16 +150,16 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
   fatal errors assertively; markers carry `data-marker-shape`,
   `<polygon>` for attack, and `<title>` per side.
 
-### 7. Print / Save PDF scout-card flow — verified end to end ✅
+### 7. Print / Save PDF scout-card flow: verified end to end ✅
 One-off Playwright script `/tmp/sightline-print/verify-print.js`
 (local server over `docs/`, Chromium headless): the Print button calls
 `window.print()` (stubbed + clicked, confirmed); with print media
 emulated, hero / filters / heatmap / operator / anti-strat panels are
 all `display: none` and only the scout panel shows; `page.pdf`
-(A4, 14mm margins) rendered **1 page** in both variants —
+(A4, 14mm margins) rendered **1 page** in both variants,
 `printBackground: true` and `false` (the browser default).
 - **PDF content (both variants, confirmed by `pdftotext` + visual
-  inspection at 300 dpi)**: header "SIGHTLINE — SCOUT CARD — vs
+  inspection at 300 dpi)**: header "SIGHTLINE: SCOUT CARD: vs
   Sentinels · Ascent", all 3 insights complete with evidence
   (`n=34 of 48 · 71%`, `n=33 of 108 · 31%`, `n=19 of 19 · 100%`),
   footer source line ("Source: 857 series · 2168 games · 43032 rounds
@@ -171,13 +171,13 @@ all `display: none` and only the scout panel shows; `page.pdf`
   the numbered badges were white text on a gradient, so with
   backgrounds off (browser default) the numerals vanished. In print
   they are now dark numerals in a dark ring (transparent background,
-  `2px solid #101828`), readable with or without background printing —
+  `2px solid #101828`), readable with or without background printing,
   verified identical in both PDF variants. Also added `@page { size: A4;
   margin: 14mm; }`, hid the scout panel-head in print, and let the
   evidence tag wrap (`white-space: normal`) so a long `n = X of Y`
   line can never push past the page edge.
 - **Script pitfall found during verification**: `page.pdf()` honours
-  the emulated media type — calling `emulateMedia({ media: 'screen' })`
+  the emulated media type: calling `emulateMedia({ media: 'screen' })`
   before `page.pdf()` makes the PDF render with the screen stylesheet
   (the whole 6-page app). The first run produced exactly that (6 pages:
   hero, filters, heatmap, …); the script now generates the PDFs while
@@ -191,7 +191,7 @@ all `display: none` and only the scout panel shows; `page.pdf`
 - jsdom smoke test **30/30**, no assertion changes
 - Playwright `verify-upgrade.js` **14/14** (desktop 1280 + mobile 390,
   hero stats 857 / 2,168 / 43,032 / 3,494,416, zero console/page errors)
-- Indonesian-language scan over `docs/` (excluding `data/`) — 0 markers
+- Indonesian-language scan over `docs/` (excluding `data/`): 0 markers
   (only false positives: English "per" in "per file" / "per-round" /
   "per-section")
 
@@ -199,7 +199,7 @@ all `display: none` and only the scout panel shows; `page.pdf`
 - Pipeline tests **58/58, plus 8 subtests** (venv pytest)
 - Frontend tests **11/11**, re-run against the regenerated data
 - jsdom smoke test **30/30**, no assertion changes (evidence line now
-  24 blobs, n = 28 cast points for Sentinels/Ascent — derived from
+  24 blobs, n = 28 cast points for Sentinels/Ascent: derived from
   `meta.json`, not hardcoded)
 - Playwright `verify-upgrade.js` **14/14**, re-run locally against the
   regenerated data (desktop 1280 + mobile 390, hero stats
@@ -208,7 +208,7 @@ all `display: none` and only the scout panel shows; `page.pdf`
 - Data integrity on the regenerated aggregates: 0 non-ballistic
   landing-zone points, 0 out-of-range heatmap points (18,990 checked),
   `VALIDATION.md` byte counts match the actual files exactly,
-  Indonesian-marker grep over `docs/` (excluding `data/`) — 0
+  Indonesian-marker grep over `docs/` (excluding `data/`): 0
 
 ### Coach Decision Room checks (19 Dec 2026)
 

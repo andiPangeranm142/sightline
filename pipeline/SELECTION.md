@@ -1,4 +1,4 @@
-# Series selection — SIGHTLINE pipeline
+# Series selection: SIGHTLINE pipeline
 
 Full-starter coverage: **all 857 series** in `val/series.csv` are selected.
 Every row of `series.csv` has an event name starting with one of
@@ -8,18 +8,18 @@ Every row of `series.csv` has an event name starting with one of
 
 ## What the starter set contains
 
-The starter dataset contains **only VCT Americas** among VCT leagues —
+The starter dataset contains **only VCT Americas** among VCT leagues,
 there is no VCT EMEA, VCT Pacific, or VCT CN data in this dataset at all.
 That is a property of the starter data, not a pipeline omission: the
 selection cannot include leagues that do not exist upstream.
 
-Game Changers coverage is global — every GC region present in the
+Game Changers coverage is global: every GC region present in the
 starter set is included:
 
 - Game Changers BR (130), EMEA (75), JPN (28), KR (14), LATAM (229),
   NA (189), Oceania (6), Pacific (14), SEA (24)
 - Game Changers Championship (18)
-- VALORANT Masters — Masters Toronto (24)
+- VALORANT Masters: Masters Toronto (24)
 - VCT Americas (106)
 
 Total selected: **857 series**.
@@ -31,7 +31,7 @@ SIGHTLINE is a scouting console for C9 VAL + C9 GC coaches:
 - Every VCT Americas series covers every opponent C9 VAL faces in its
   own league, plus the international stage (Masters Toronto).
 - Every Game Changers region turns SIGHTLINE into a global GC scouting
-  database for C9 GC — opponents from BR, EMEA, JPN, KR, LATAM, NA,
+  database for C9 GC: opponents from BR, EMEA, JPN, KR, LATAM, NA,
   Oceania, Pacific, and SEA, plus the Game Changers Championship.
 
 ## Honest limitation
@@ -99,7 +99,7 @@ See `selected_series.csv` (same columns and order as `series.csv`:
 series_id, event, stage, scheduled_start, teams, file,
 ability_supplement).
 Events + ability supplement files for these series were downloaded via
-individual HTTPS from the starter repo (NOT git clone — see README.md),
+individual HTTPS from the starter repo (NOT git clone: see README.md),
 verified byte-for-byte against the GitHub tree API (see
 `$STL_DATA_DIR/download-manifest-2026-12-06.json`), and stored outside
 the repo (`$STL_DATA_DIR`), NEVER committed.

@@ -4,7 +4,7 @@ Streaming-only access to GRID `.zst` files (never decompress whole files to
 disk), plus small helpers for meta CSVs, map-name normalisation and
 coordinate normalisation.
 
-Data layout (outside the repo — GRID raw data is hackathon-only licensed):
+Data layout (outside the repo: GRID raw data is hackathon-only licensed):
 
     $STL_DATA_DIR/            (default: ../data/raw relative to the repo)
       val/series.csv
@@ -65,17 +65,17 @@ def stream_jsonl_zst(path: str) -> Iterator[dict[str, Any]]:
     data is fed to a ``decompressobj`` in small chunks and records are
     parsed line-by-line.
 
-    Input-integrity checks (Junie review findings #14, #15) — any failure
+    Input-integrity checks (Junie review findings #14, #15): any failure
     raises ``InputIntegrityError`` naming the file and the problem:
 
     * **Truncated zstd frame**: the stream must end exactly at a frame
-      boundary (``decompressobj.eof``). A file cut mid-frame — even at a
-      record boundary, where the surviving records still parse — is
+      boundary (``decompressobj.eof``). A file cut mid-frame: even at a
+      record boundary, where the surviving records still parse: is
       rejected.
     * **Truncated final record**: a final line that does not parse as a
       complete JSON object means the file was cut short. (A final record
       WITHOUT a trailing newline is accepted when it parses: GRID omits
-      the trailing newline on the last record of some series — verified
+      the trailing newline on the last record of some series: verified
       on real files with complete frames and complete final JSON.)
     * **Malformed JSON**: parse errors name the file and line number.
     * **NaN / Infinity**: rejected via ``parse_constant`` (Python's
@@ -157,7 +157,7 @@ def bounds_valid(bounds: Any) -> bool:
     """True when map bounds are finite numbers with max > min on both axes.
 
     Degenerate, reversed, missing, null, or non-finite bounds are invalid
-    — callers must skip the point/record and count it, never store the
+   : callers must skip the point/record and count it, never store the
     (500, 500) fallback coordinate ``normalise_xy`` returns for them.
     """
     try:
@@ -274,7 +274,7 @@ def normalise_xy(
     caller counts ``in_bounds == False`` as a validation signal. Degenerate
     or reversed bounds are invalid even when the fallback coordinate is 500.
     Callers must check ``bounds_valid(bounds)`` and ``coords_finite(x, y)``
-    BEFORE calling this and skip the point when either fails — this
+    BEFORE calling this and skip the point when either fails: this
     function still returns the (500, 500) fallback for invalid bounds so
     existing callers keep working, but the fallback must never be stored.
     """

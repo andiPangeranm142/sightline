@@ -1,4 +1,4 @@
-# SIGHTLINE — Junie guidelines
+# SIGHTLINE: Junie guidelines
 
 Project: SIGHTLINE, a VALORANT tactical scouting console for the Cloud9 x
 JetBrains "Sky's The Limit" Hackathon 2026 (Category 1). Public repo,
@@ -22,7 +22,7 @@ MIT license. Static web app (GitHub Pages) + Python aggregation pipeline.
 
 ## Stack
 
-- Pipeline: Python 3.12, `zstandard` (streaming decompression — never
+- Pipeline: Python 3.12, `zstandard` (streaming decompression: never
   decompress whole files to disk; full VALORANT starter dataset is ~160 GB,
   the 337 selected series ~65 GB).
 - Frontend: static HTML/CSS/JS, no build step, no framework. Served from

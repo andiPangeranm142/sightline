@@ -1,6 +1,6 @@
-# SIGHTLINE — Validation Report (pipeline)
+# SIGHTLINE: Validation Report (pipeline)
 
-Generated: 2026-12-06T12:57:19Z — run `python pipeline/aggregate.py` to regenerate.
+Generated: 2026-12-06T12:57:19Z: run `python pipeline/aggregate.py` to regenerate.
 
 ## Coverage
 
@@ -54,7 +54,7 @@ Generated: 2026-12-06T12:57:19Z — run `python pipeline/aggregate.py` to regene
 - Bucket distribution: {'60s+': 205257, '0-20s': 737423, '20-40s': 241493, '40-60s': 225330}
 - Casts with unknown round time: 0
 - Freezetime-end events rejected (outside 20-45 s window): 9069
-- Rounds whose proper start came from a sane freezetime-end event: 33,825 of 43,032 (78.6% — the rest fell back to round start + 30 s under the old method)
+- Rounds whose proper start came from a sane freezetime-end event: 33,825 of 43,032 (78.6%: the rest fell back to round start + 30 s under the old method)
 - Buckets timed from the live game clock: 1,343,935; from the occurredAt fallback: 65,568 (clock unusable: zero=50,635, missing=0, invalid=0, phase unknown=14,933)
 
 ## Operator evidence
@@ -100,5 +100,5 @@ Generated: 2026-12-06T12:57:19Z — run `python pipeline/aggregate.py` to regene
 ## Caveats (see pipeline/README.md for detail)
 
 - Round-time buckets use the live seriesState game clock when usable (countdown from 100, 30 in buy phase, 45 after plant) and fall back to envelope `occurredAt` relative to the round-proper start (freezetime end, or round start + 30 s). GRID timestamps are occasionally delayed; fallback buckets are approximate.
-- Landing zones are ballistic ESTIMATES with nominal projectile speeds, not measured trajectories. Confidence is an uncalibrated score from distance to the nearest bracketing frame, the gap between the frames, and the record quality — capped at 0.75.
+- Landing zones are ballistic ESTIMATES with nominal projectile speeds, not measured trajectories. Confidence is an uncalibrated score from distance to the nearest bracketing frame, the gap between the frames, and the record quality: capped at 0.75.
 - Operator ownership is evidenced by inventory snapshots and pickups, then by Operator damage, then by Operator kills as a documented fallback.

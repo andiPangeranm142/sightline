@@ -21,7 +21,7 @@ def _record(weight=None, quality="ok", before_ms=-500, after_ms=500):
 
 class ConfidenceTests(unittest.TestCase):
     """Item 1: confidence scores distance to the nearest frame, not the
-    interpolation position — weights 0.04 and 0.96 must score alike."""
+    interpolation position: weights 0.04 and 0.96 must score alike."""
 
     def test_symmetric_distance_to_nearest_frame(self) -> None:
         self.assertEqual(confidence_for(_record(0.04)),

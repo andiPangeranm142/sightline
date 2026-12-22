@@ -271,7 +271,7 @@ class CrossGameLeakTests(unittest.TestCase):
                 _team("9", "defender", "Team Nine", [p9])]),
             # Game B starts: its gameClock snapshot arrives BEFORE game
             # B's first round-start, while game A's round 1 is active.
-            # It carries an Operator holder — that must NOT land in
+            # It carries an Operator holder: that must NOT land in
             # game A's round.
             _snapshot("game-started-gameClock", "game-b", [
                 _team("2", "attacker", "Team Two", [p2_op]),
@@ -464,7 +464,7 @@ class CastCountingTests(unittest.TestCase):
                                  "attack")), 1)
 
     def test_cast_without_map_context_is_counted(self) -> None:
-        # A cast before any round start: no map, no position, no join —
+        # A cast before any round start: no map, no position, no join,
         # but the cast itself is recorded.
         agg, _proc = _run_events([_cast_no_position("p1", "1")])
         self.assertEqual(agg.casts_seen, 1)
@@ -526,7 +526,7 @@ class RatePopulationTests(unittest.TestCase):
         cards = generate_cards(agg, team_filter=None)
         ability = [c for c in cards if "recon bolt" in c["tendency"].lower()]
         self.assertEqual(len(ability), 1)
-        # 5 attack casts / 5 attack agent rounds — never above 1.0.
+        # 5 attack casts / 5 attack agent rounds: never above 1.0.
         self.assertEqual((ability[0]["numerator"],
                           ability[0]["denominator"]), (5, 5))
         self.assertEqual(ability[0]["frequency"], 1.0)
@@ -538,7 +538,7 @@ class RatePopulationTests(unittest.TestCase):
         p9 = _player("p9", "Player Nine", "jett", [])
         # Round 1: p1 is Sova at round start. A round-end snapshot then
         # reports p1 as Jett (stale/other-game mapping); the cast that
-        # follows must still count as Sova — the denominator's agent.
+        # follows must still count as Sova: the denominator's agent.
         envelopes = [
             _round_start("game-a", 1, "haven", [
                 _team("1", "attacker", "Team One", [p1]),
