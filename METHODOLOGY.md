@@ -326,12 +326,71 @@ stays 8,019,764 bytes, under the 8,388,608-byte hard budget:
   frequency pattern from past rounds, not proof that the counter changes
   the next round, and no coach or analyst has validated the calls yet.
 
-### 5.7 Scout card: one-page export
+### 5.7 Evidence readiness gate and practice order
+
+The readiness panel answers a question the counter calls alone cannot:
+is the evidence behind this matchup on this map thick enough to brief
+from, and what should the next practice session work on first? It is
+computed in the browser from the same shipped aggregates, with no new
+data file.
+
+- **Gate.** Three sample-adequacy checks, each printed with its counts
+  and its pass mark. A card is backed when its denominator is at least
+  15 rounds, the same floor the counter-call ranking uses. Pass marks:
+  3 backed opponent cards (enough for three calls), 2 backed Cloud9
+  self-scout cards (enough to name readable patterns), and 15 stored
+  cast points on each side for the map (enough for the sector
+  comparison to mean anything). The verdict is Ready to brief when all
+  three pass, Brief with caution when any check is thin, and Not
+  enough evidence when no opponent card is backed. On the default view
+  (Sentinels, Ascent) the gate reads Ready to brief: 5 of 5 opponent
+  cards backed, 4 of 4 Cloud9 self-scout cards backed, and stored
+  points n = 16 for Cloud9 and n = 28 for Sentinels. The same matchup
+  on Pearl reads Not enough evidence (0 of 0 opponent cards), and on
+  Split it reads Brief with caution because Cloud9 has n = 1 stored
+  cast point there. The gate judges sample adequacy only. It is not a
+  map strength rating, a veto recommendation, or a win probability,
+  and the panel says so.
+- **Practice order.** The three opponent counter calls and the three
+  most readable Cloud9 patterns on the map, ranked by the same Wilson
+  lower-bound rule, interleaved into one session: prepare for the
+  opponent pattern, then fix the Cloud9 pattern. Fix drills are rule
+  templates by card family: cast from a second sector or delay the
+  cast, rotate the Operator holder or first angle, or hold and delay
+  the named ability. Every item carries a countable check for the next
+  scrim block, compared against the shipped numerator and denominator.
+  The check sets no target and predicts no result; it turns each
+  tendency into something a coach can count after practice.
+- **Map evidence matrix.** Backed cards out of total cards and stored
+  cast points for all 13 maps in the matchup, each row with its gate
+  verdict, and selecting a row loads that map everywhere. A weak row
+  means thin evidence, not a weak map. Cloud9 rows use the Cloud9
+  roster only, not Cloud9 GC, because the decision room briefs the
+  Cloud9 roster; the self-scout card panel still covers both.
+- **Scout card.** The printed card now carries the gate verdict with
+  its counts and the top-ranked Cloud9 self-scout pattern with its numerator
+  and denominator, so the handout states its own evidence limits.
+
+The pass marks are stated briefing heuristics, not fitted values or
+measured precision. Counts cover the whole map, all sides and
+round-time buckets; the filtered heatmap comparison above can be
+thinner, and its shown sample sizes state that separately. Sector
+cards are judged backed on their team-rounds denominator; the
+conditional share among rounds with the cast is not shipped, so the
+app does not display it, and the headline percentage that used to
+mix the two denominators is gone. No coach or analyst has
+validated the gate, the drills, or the checks yet, and a pattern with
+a high frequency is still a past frequency, not proof that varying it
+changes the next round.
+
+
+### 5.8 Scout card: one-page export
 
 The scout card distills the current opponent+map into the three ordered
 counter calls from the decision room (filled from Operator profiles if
 fewer than 3 cards exist), each with its evidence (numerator, denominator,
-frequency, and Wilson 95% interval). A Print / Save PDF
+frequency, and Wilson 95% interval), plus the evidence gate verdict and
+the top-ranked Cloud9 self-scout pattern from Section 5.7. A Print / Save PDF
 button exports it via the browser's print flow. Landing zones are
 deliberately excluded from the card: estimates do not belong on a
 one-page handout without their confidence context.
@@ -477,6 +536,15 @@ bug: the data genuinely has nothing there.
   interval evidence, and sector highlight; browser checks at desktop
   1280px and mobile 390px with zero console or page errors and zero
   horizontal overflow; the printed scout card is one A4 page.
+- Readiness checks (25 Dec 2026): frontend tests 20 of 20, including
+  gate thresholds, unrankable cards kept in totals, and practice checks
+  counted on the same eligible rounds as their baseline; jsdom smoke
+  38 of 38, including the ready gate with backed counts, six alternating
+  practice items, the 13-map matrix, and loading a map from the matrix;
+  Junie review-only pass with 6 findings, material ones fixed (see
+  `.junie/reviews/readiness-2026-12-25.md`); browser checks at desktop
+  1280px and mobile 390px with zero console errors and zero horizontal
+  overflow on Ascent and Pearl; the printed scout card is one A4 page.
 - `node --check` on all JS files, `python3 -m json.tool` on all 12 JSON
   files (6 real + 6 mock), HTTP 200 smoke test on every asset.
 

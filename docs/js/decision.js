@@ -146,9 +146,126 @@ function topOperatorHolder(operators, teamId, map) {
   return rows.length ? rows[0] : null;
 }
 
+/** Card family: spatial cast sector, Operator presence, or ability use. */
+function cardFamily(card) {
+  if (sectorFromTendency(card && card.tendency)) return "sector";
+  if (/^Operator in\b/.test(String((card && card.tendency) || ""))) return "operator";
+  return "ability";
+}
+
+/**
+ * How many cards clear the sample floor, out of how many are recorded.
+ * Cards without a usable numerator and denominator stay in the total
+ * as unrankable, so recorded evidence never reads as no evidence.
+ */
+function backedCount(cards) {
+  const list = cards || [];
+  const rankable = list.filter((c) => c && wilsonInterval(c.numerator, c.denominator));
+  const backed = rankable.filter((c) => c.denominator >= COUNTER_CALL_SAMPLE_FLOOR).length;
+  return {
+    total: list.length, backed,
+    thin: rankable.length - backed,
+    unrankable: list.length - rankable.length,
+  };
+}
+
+/**
+ * Evidence gate for one matchup on one map. It checks sample adequacy
+ * only: enough backed opponent cards to brief three calls, enough
+ * backed Cloud9 self-scout cards to name readable patterns, and enough
+ * stored cast points on both sides for the sector comparison. It is
+ * not a win probability, a map strength rating, or a veto call. The
+ * thresholds are stated in the UI next to the counts they judge.
+ */
+const GATE_THRESHOLDS = {
+  opponentBackedMin: 3,
+  cloud9BackedMin: 2,
+  heatPointsMin: 15,
+};
+
+function evidenceGate(input) {
+  const gate = GATE_THRESHOLDS;
+  const status = (value, passMin) =>
+    value >= passMin ? "pass" : value >= 1 ? "caution" : "blocked";
+  const checks = [
+    { key: "opponent", status: status(input.opponentBacked, gate.opponentBackedMin),
+      value: input.opponentBacked, total: input.opponentTotal, passMin: gate.opponentBackedMin },
+    { key: "cloud9", status: status(input.cloud9Backed, gate.cloud9BackedMin),
+      value: input.cloud9Backed, total: input.cloud9Total, passMin: gate.cloud9BackedMin },
+    { key: "heat", status: status(Math.min(input.opponentPoints, input.cloud9Points), gate.heatPointsMin),
+      value: Math.min(input.opponentPoints, input.cloud9Points),
+      opponentPoints: input.opponentPoints, cloud9Points: input.cloud9Points,
+      passMin: gate.heatPointsMin },
+  ];
+  const overall = input.opponentBacked === 0 ? "not-enough"
+    : checks.every((c) => c.status === "pass") ? "ready" : "caution";
+  return { checks, overall };
+}
+
+/**
+ * Ordered practice session from the two ranked lists: prepare for the
+ * opponent pattern, then fix the Cloud9 pattern an opponent can read,
+ * alternating so one session covers both sides of the matchup. Each
+ * item carries a drill and a countable check for the next scrim block.
+ * The check compares new counts with the shipped numerator and
+ * denominator; it sets no target and predicts no result.
+ */
+function practicePlan(opponentCalls, cloud9Calls) {
+  const items = [];
+  const longest = Math.max((opponentCalls || []).length, (cloud9Calls || []).length);
+  for (let i = 0; i < longest; i++) {
+    if (opponentCalls && opponentCalls[i]) items.push(practiceItem("prepare", opponentCalls[i]));
+    if (cloud9Calls && cloud9Calls[i]) items.push(practiceItem("fix", cloud9Calls[i]));
+  }
+  return items;
+}
+
+function practiceItem(kind, call) {
+  const card = call.card;
+  const family = cardFamily(card);
+  const tendency = String(card.tendency || "");
+  const counts = `${call.numerator} of ${call.denominator} rounds`;
+  // Subject and eligible-round population, parsed from the card itself
+  // so the practice check counts the same rounds as the baseline.
+  let subject;
+  let population;
+  if (family === "sector") {
+    const m = /^(.+?) casts concentrated in sector/.exec(tendency);
+    subject = m ? `a ${m[1]} cast from sector ${call.sector}` : `a cast from sector ${call.sector}`;
+    population = "all team rounds on this map";
+  } else if (family === "operator") {
+    subject = "the Operator";
+    population = "defense rounds";
+  } else {
+    const m = /^(.+?) uses (.+?) in \d+% of (attack |defense )?rounds/.exec(tendency);
+    subject = m ? `${m[1]} ${m[2]}` : "this ability";
+    population = m && m[3] ? `${m[3].trim()} rounds with ${m[1]} played`
+      : "rounds with the named agent played";
+  }
+  let drill;
+  let check;
+  if (kind === "prepare") {
+    drill = card.response;
+    check = `Count ${population} where ${subject} appeared, and compare with ${counts} here. `
+      + "Separately count those rounds where the counter was set before contact; "
+      + "the shipped data does not measure counter execution.";
+  } else if (family === "sector") {
+    drill = `Cast from a second sector, or delay the cast, so the thrower angle in sector ${call.sector} is not pre-aimed every round.`;
+    check = `Count ${population} with ${subject}, against rounds without one, in the next scrim block. Compare with ${counts} here.`;
+  } else if (family === "operator") {
+    drill = "Rotate the Operator holder or the first angle, so the defense setup is not read from the buy alone.";
+    check = `Count ${population} with the Operator, and who held it, in the next scrim block. Compare with ${counts} here.`;
+  } else {
+    drill = `Vary whether ${subject} is used, and pair it with a second look when it is, so opponents cannot plan around it every round.`;
+    check = `Count ${population} where ${subject} was used, against rounds where it was not, in the next scrim block. Compare with ${counts} here.`;
+  }
+  return { kind, call, family, drill, check };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     wilsonInterval, sectorOf, sectorFromTendency, rankCounterCalls,
     sectorDeltas, topOperatorHolder, COUNTER_CALL_SAMPLE_FLOOR,
+    cardFamily, backedCount, evidenceGate, GATE_THRESHOLDS, practicePlan,
   };
 }

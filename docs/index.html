@@ -73,7 +73,7 @@
       <path d="M52 52l18 18M230 52l-18 18M52 248l18-18M230 248l-18-18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
     <p class="hero-wordmark">SIGHTLINE</p>
-    <p class="hero-tagline">Matchup heatmaps, counter calls, Operator profiles, and anti-strat plans from GRID pro match data. Every insight shows its sample size.</p>
+    <p class="hero-tagline">Matchup heatmaps, counter calls, an evidence gate, a practice order, Operator profiles, and anti-strat plans from GRID pro match data. Every insight shows its sample size.</p>
     <div class="hero-stats">
       <div class="hero-stat"><strong id="cov-series">…</strong><span>series</span></div>
       <div class="hero-stat"><strong id="cov-games">…</strong><span>games</span></div>
@@ -178,6 +178,27 @@
     <div id="counter-calls" class="counter-grid"></div>
   </section>
 
+  <!-- ===== Evidence Readiness and Practice Order ===== -->
+  <section class="panel panel--readiness" aria-label="Evidence readiness and practice order">
+    <div class="panel-head">
+      <h2 id="readiness-title">Evidence Readiness and Practice Order</h2>
+      <span id="readiness-context" class="context-chip"></span>
+    </div>
+    <p class="panel-note">The gate checks sample adequacy only, not map strength or win chance.
+      A card is backed when its denominator is at least 15 rounds. Pass marks: 3 backed opponent
+      cards, 2 backed Cloud9 self-scout cards, and 15 stored cast points on each side for this map.
+      Counts cover the whole map, all sides; the side and round-time filters shape the heatmaps above. Pass marks are briefing heuristics, not measured precision. Cloud9 rows use the Cloud9 roster only, not Cloud9 GC.</p>
+    <div id="readiness-gate" class="gate-grid"></div>
+    <h3>Practice session, in order</h3>
+    <p class="muted small">Prepare for the opponent pattern, then fix the top-ranked Cloud9 self-scout pattern.
+      Each check is a count for the next scrim block, compared with the shipped numerator and denominator.</p>
+    <ol id="practice-plan" class="practice-list"></ol>
+    <h3>Map evidence matrix</h3>
+    <p class="muted small">Backed cards out of total cards, and stored cast points, for every map in this matchup.
+      Select a map to load it everywhere. A weak row means thin evidence, not a weak map.</p>
+    <div id="readiness-matrix" class="matrix-wrap"></div>
+  </section>
+
   <!-- ===== Heatmap ===== -->
   <section class="panel panel--heatmap" aria-label="Utility heatmaps">
     <div class="panel-head">
@@ -264,6 +285,7 @@
         <h3 id="scout-title"></h3>
       </header>
       <ol id="scout-insights" class="scout-insights"></ol>
+      <p id="scout-gate" class="scout-gate"></p>
       <footer class="scout-foot">
         <p id="scout-meta"></p>
         <p class="muted small">Landing-zone estimates are not included in this card.</p>

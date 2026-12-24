@@ -3,7 +3,7 @@
 How JetBrains tooling (Junie CLI, and the attempted JetBrains Air setup)
 was actually used on SIGHTLINE: what works, what is running, and what
 failed. This document describes what actually happened, no more, no less.
-Status as of 19 December 2026.
+Status as of 25 December 2026.
 
 ## 0. Honest split: who built what
 
@@ -14,6 +14,7 @@ Status as of 19 December 2026.
 | Junie CLI setup, auth, and BYOK model profile | Set up and verified working 23 Nov 2026 (see below) |
 | Junie reviews of the pipeline and frontend | **Completed 24 Nov 2026** on JetBrains built-in models (AI Ultimate claimed; see §3). Reports in `.junie/reviews/`. The open High findings were fixed on 6 Dec 2026 and the aggregates were regenerated over the full 857-series starter set. A full-reset bug was fixed on 8 Dec 2026. Tests then passed: pipeline 58 of 58 plus 8 subtests, frontend 12 of 12, jsdom 30 of 30, Playwright 14 of 14 local and 35 of 35 live |
 | Junie review of the Coach Decision Room | Junie reviewed the Coach Decision Room on 19 Dec 2026, review-only, and reported 12 findings (3 High, 8 Medium, 1 Low) in `.junie/reviews/decision-2026-12-19.md`. The material findings were fixed and tested: empty samples no longer produce fabricated sector differences, denominator populations are named beside every call, the sector headline counts rounds with the cast rather than individual uses, thin calls stay last, remaining call slots fill from the ranked list, filter scope is stated on the panel, legacy cards without denominators stay visible without invented intervals, sector highlight clears on matchup change, both matchup maps carry text sector summaries and share one intensity scale, intervals are labelled nominal and unadjusted, and sample sizes carry explicit `n =` labels. Junie did not build the feature, and JetBrains Air was not used. |
+| Junie review of the Evidence Readiness and Practice Order | Junie reviewed the readiness gate, practice order, and map evidence matrix on 25 Dec 2026, review-only, and reported 6 findings (2 High, 3 Medium, 1 Low) in `.junie/reviews/readiness-2026-12-25.md`. The material findings were fixed and tested: the sector conditional percentage with its unshipped denominator is no longer displayed, practice checks count the same subject and eligible rounds as their baseline with counter execution counted separately, unrankable cards stay in totals and thin-only evidence is labelled as such, the gate states its whole-map basis and heuristic pass marks and marks itself provisional on mock or missing aggregates, printed insights carry nominal and thin-sample warnings, and matrix map cells are row headers with a screen-reader announcement. Junie did not build the feature, and JetBrains Air was not used. |
 | JetBrains Air repository indexing | **Not done**: login was attempted and failed for an environmental reason (see §4) |
 
 **Junie did not build this app.** The app was built by the Muse agent;
@@ -186,7 +187,9 @@ requirement, and Air indexing is not on the critical path for the project.
 - `.junie/models/openrouter-nemotron.json`: the working BYOK model
   profile (§1.2).
 - `.junie/reviews/`: Junie's review reports (pipeline + frontend),
-  completed 24 Nov 2026 on built-in models (§3).
+  completed 24 Nov 2026 on built-in models (§3), plus the Coach
+  Decision Room review on 19 Dec 2026 and the Evidence Readiness
+  review on 25 Dec 2026.
 - `AI_SHOWCASE.md`: the showcase summary of JetBrains tool usage (its Air
   line records the diagnosed login failure; see §4).
 

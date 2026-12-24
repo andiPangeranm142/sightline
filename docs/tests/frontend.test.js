@@ -508,3 +508,86 @@ test("ranking fills slots, keeps thin last, and empty samples give no delta", ()
   assert.equal(wilsonInterval(5, 10, -1), null);
   assert.equal(wilsonInterval(5, 10, NaN), null);
 });
+
+test("evidence gate judges sample adequacy with stated thresholds", () => {
+  const { evidenceGate, backedCount } = require("../js/decision.js");
+  const ready = evidenceGate({ opponentBacked: 5, opponentTotal: 5, cloud9Backed: 4, cloud9Total: 4, opponentPoints: 28, cloud9Points: 16 });
+  assert.equal(ready.overall, "ready");
+  assert.deepEqual(ready.checks.map((c) => c.status), ["pass", "pass", "pass"]);
+  const caution = evidenceGate({ opponentBacked: 5, opponentTotal: 5, cloud9Backed: 1, cloud9Total: 1, opponentPoints: 39, cloud9Points: 1 });
+  assert.equal(caution.overall, "caution");
+  assert.deepEqual(caution.checks.map((c) => c.status), ["pass", "caution", "caution"]);
+  const blocked = evidenceGate({ opponentBacked: 0, opponentTotal: 0, cloud9Backed: 5, cloud9Total: 5, opponentPoints: 48, cloud9Points: 33 });
+  assert.equal(blocked.overall, "not-enough");
+  assert.equal(blocked.checks[0].status, "blocked");
+  assert.deepEqual(backedCount([
+    { numerator: 10, denominator: 20 }, { numerator: 5, denominator: 5 },
+    { numerator: 9, denominator: 4 },
+  ]), { total: 3, backed: 1, thin: 1, unrankable: 1 });
+});
+
+test("practice plan alternates prepare and fix with countable checks", () => {
+  const { rankCounterCalls, practicePlan } = require("../js/decision.js");
+  const opp = rankCounterCalls([
+    { tendency: "Omen uses Shrouded Step in 71% of attack rounds", numerator: 34, denominator: 48, response: "Vary tempo." },
+    { tendency: "Operator in 40% of defense rounds", numerator: 20, denominator: 50, response: "Smoke the angle." },
+  ], 3);
+  const c9 = rankCounterCalls([
+    { tendency: "Razorvine casts concentrated in sector B2 (50% of uses)", numerator: 26, denominator: 59, response: "ignored" },
+    { tendency: "Jett uses Cloudburst in 84% of attack rounds", numerator: 68, denominator: 81, response: "ignored" },
+  ], 3);
+  const plan = practicePlan(opp, c9);
+  assert.deepEqual(plan.map((i) => i.kind), ["prepare", "fix", "prepare", "fix"]);
+  assert.match(plan[0].drill, /Vary tempo/);
+  const fixSector = plan.find((i) => i.kind === "fix" && i.family === "sector");
+  assert.match(fixSector.drill, /second sector/);
+  assert.match(fixSector.check, /26 of 59 rounds/);
+  const fixAbility = plan.find((i) => i.kind === "fix" && i.family === "ability");
+  assert.match(fixAbility.drill, /Jett Cloudburst/);
+  assert.doesNotMatch(fixAbility.check, /usual timing/);
+  assert.match(fixAbility.check, /attack rounds with Jett played/);
+  assert.match(plan[0].check, /Separately count/);
+  assert.match(fixSector.check, /Razorvine cast from sector B2/);
+  assert.deepEqual(practicePlan([], []), []);
+});
+
+test("readiness renders gate, practice order, matrix, and scout gate line", () => {
+  const { context, document } = setup();
+  vm.runInContext(`
+    state.teamId = 'opp'; state.map = 'Ascent'; state.side = 'all';
+    state.buckets = new Set(BUCKETS);
+    const pts = (team, map, n) => Array.from({ length: n }, (_, i) => ({
+      map, team_id: team, side: 'attack', round_time_bucket: '0-20s', x: 100 + i, y: 100 }));
+    state.datasets = {
+      meta: { teams: [{ id: 'c9', name: 'Cloud9' }, { id: 'opp', name: 'Sentinels' }],
+        players: [], maps: [{ name: 'Ascent' }, { name: 'Pearl' }],
+        series_count: 1, games_count: 2, rounds_count: 3, generated_at: '2026-12-06T00:00:00Z' },
+      heatmaps: [...pts('c9', 'Ascent', 16), ...pts('opp', 'Ascent', 28), ...pts('opp', 'Pearl', 48), ...pts('c9', 'Pearl', 33)],
+      operators: [],
+      'anti-strat': [
+        { team_id: 'opp', map: 'Ascent', tendency: 'Omen uses Shrouded Step in 71% of attack rounds', numerator: 34, denominator: 48, frequency: 0.708, response: 'Vary tempo.' },
+        { team_id: 'opp', map: 'Ascent', tendency: 'Deadlock uses Gravnet in 100% of rounds', numerator: 19, denominator: 19, frequency: 1, response: 'Vary routes.' },
+        { team_id: 'opp', map: 'Ascent', tendency: 'Razorvine casts concentrated in sector B2 (44% of uses)', numerator: 33, denominator: 108, frequency: 0.306, response: 'Pre-aim.' },
+      ],
+      'self-scout': [
+        { team_id: 'c9', map: 'Ascent', tendency: 'Razorvine casts concentrated in sector B2 (50% of uses)', numerator: 26, denominator: 59, frequency: 0.441, response: 'x' },
+        { team_id: 'c9', map: 'Ascent', tendency: 'Operator in 38% of defense rounds', numerator: 13, denominator: 34, frequency: 0.382, response: 'x' },
+        { team_id: 'c9', map: 'Pearl', tendency: 'Yoru uses Blindside in 90% of rounds', numerator: 111, denominator: 124, frequency: 0.895, response: 'x' },
+      ],
+    };
+    renderReadiness(); renderScoutCard();
+  `, context);
+  assert.match(document.querySelector("#readiness-gate").innerHTML, /Ready to brief/);
+  assert.match(document.querySelector("#readiness-gate").innerHTML, /3 of 3 cards backed/);
+  const plan = document.querySelector("#practice-plan").innerHTML;
+  assert.equal((plan.match(/practice-item--prepare/g) || []).length, 3);
+  assert.equal((plan.match(/practice-item--fix/g) || []).length, 2);
+  assert.match(plan, /FIX C9/);
+  const matrix = document.querySelector("#readiness-matrix").innerHTML;
+  assert.match(matrix, /data-readiness-map="Pearl"/);
+  assert.match(matrix, /Not enough evidence/);
+  assert.match(document.querySelector("#scout-gate").textContent, /Evidence gate: Ready to brief on Ascent/);
+  assert.match(document.querySelector("#scout-gate").textContent, /Top-ranked Cloud9 self-scout pattern/);
+  assert.match(matrix, /<th scope="row"><button[^>]*data-readiness-map="Ascent"/);
+  assert.doesNotMatch(plan, /% of uses|of rounds with this cast/);
+});

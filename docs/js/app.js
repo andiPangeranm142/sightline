@@ -44,6 +44,17 @@ function esc(s) {
 
 function pct(f) { return Math.round(f * 100) + "%"; }
 
+/**
+ * Tendency headline for display. Sector cards carry a conditional
+ * share in their stored text (share among rounds with the cast),
+ * while the shipped numerator and denominator count all team rounds.
+ * The conditional denominator is not shipped, so the conditional
+ * percentage is not shown; the evidence line states the real counts.
+ */
+function cleanTendency(tendency) {
+  return String(tendency || "").replace(/ \(\d+% of uses\)$/, "");
+}
+
 function teamName(id) {
   const t = (state.datasets.meta.teams || []).find((x) => x.id === id);
   return t ? t.name : id;
@@ -283,6 +294,17 @@ function wireEvents() {
         evidenceBtn.setAttribute("aria-expanded", String(!drawer.hidden));
       }
     }
+  });
+  $("#readiness-matrix").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-readiness-map]");
+    if (!btn) return;
+    state.map = btn.dataset.readinessMap;
+    state.highlightSector = null;
+    $("#filter-map").value = state.map;
+    renderAll();
+    announceStatus(`Map loaded: ${state.map}. Evidence gate: ${GATE_OVERALL_LABEL[matchupEvidence(state.map).gate.overall]}.`);
+    const next = $(`[data-readiness-map="${state.map}"]`);
+    if (next) next.focus();
   });
   $("#btn-print").addEventListener("click", () => window.print());
   $("#btn-reset").addEventListener("click", resetFilters);
@@ -716,7 +738,7 @@ function renderDecisionRoom() {
       : "";
     return `<article class="counter-card${call.thin ? " counter-card--thin" : ""}">
       <span class="counter-rank">CALL ${i + 1}</span>
-      <h4>${esc(c.tendency.replace("% of uses)", "% of rounds with this cast)"))}</h4>
+      <h4>${esc(cleanTendency(c.tendency))}</h4>
       ${call.thin ? `<span class="thin-badge">THIN SAMPLE</span>` : ""}
       <p class="counter-evidence">n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds · ${pct(call.frequency)}`
       + ` · nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}</p>
@@ -728,13 +750,126 @@ function renderDecisionRoom() {
         <p><strong>Filter:</strong> ${esc(opponentName)} on ${esc(state.map)}. The card population is the shipped round population for this tendency; the side and round-time filters shape the two heatmaps above.</p>
         <p><strong>Evidence:</strong> n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds, ${pct(call.frequency)}, nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}. Ranking uses the lower bound, and denominators under ${COUNTER_CALL_SAMPLE_FLOOR} rounds are demoted as thin. The interval is nominal and unadjusted: cards were selected from these same rounds, and rounds inside one game are not independent, so treat the interval as a ranking aid, not a guarantee.</p>
         <p><strong>Denominator:</strong> ${call.sector
-          ? "all team rounds on this map. The headline share counts rounds with a cast from this sector among rounds with this cast, not individual uses."
+          ? "all team rounds on this map. The share among rounds with this cast is not shipped, so it is not shown; the counts above are the evidence."
           : "rounds in which the named agent was played, on the side named in the headline when one is named. It is not all team rounds."}</p>
         ${call.sector ? `<p><strong>Sector ${esc(call.sector)}:</strong> where the caster stood on the neutral A1 to E5 grid, not where the utility lands.</p>` : ""}
         <p><strong>Estimate boundary:</strong> landing zones stay labelled ESTIMATE in the heatmap panel and are not part of this call. This is a frequency pattern from past rounds, not proof the counter changes the next round.</p>
       </div>
     </article>`;
   }).join("");
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Evidence Readiness and Practice Order                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Map-level evidence counts for the current matchup. Card counts use
+ * the shipped anti-strat and Cloud9 self-scout aggregates; cast points
+ * are the stored reservoir sample for the whole map, both sides and
+ * all round-time buckets, so every matrix row uses the same basis.
+ */
+function matchupEvidence(mapName) {
+  const c9 = cloud9Team();
+  const opponentCards = (state.datasets["anti-strat"] || []).filter((c) =>
+    c.team_id === state.teamId && c.map === mapName);
+  const cloud9Cards = c9 ? (state.datasets["self-scout"] || []).filter((c) =>
+    c.team_id === c9.id && c.map === mapName) : [];
+  const opponent = backedCount(opponentCards);
+  const cloud9 = backedCount(cloud9Cards);
+  const points = state.datasets.heatmaps || [];
+  const opponentPoints = points.filter((pt) =>
+    pt.map === mapName && pt.team_id === state.teamId).length;
+  const cloud9Points = c9 ? points.filter((pt) =>
+    pt.map === mapName && pt.team_id === c9.id).length : 0;
+  const gate = evidenceGate({
+    opponentBacked: opponent.backed, opponentTotal: opponent.total,
+    cloud9Backed: cloud9.backed, cloud9Total: cloud9.total,
+    opponentPoints, cloud9Points,
+  });
+  return { opponentCards, cloud9Cards, opponent, cloud9, opponentPoints, cloud9Points, gate };
+}
+
+const GATE_OVERALL_LABEL = {
+  "ready": "Ready to brief",
+  "caution": "Brief with caution",
+  "not-enough": "Not enough evidence",
+};
+const GATE_STATUS_LABEL = { pass: "PASS", caution: "CAUTION", blocked: "NO EVIDENCE" };
+
+function renderReadiness() {
+  const opponentName = teamName(state.teamId);
+  $("#readiness-title").textContent =
+    `Evidence Readiness and Practice Order: Cloud9 vs ${opponentName} · ${state.map}`;
+  $("#readiness-context").textContent = state.map;
+  const ev = matchupEvidence(state.map);
+  const checkText = {
+    opponent: [`Opponent counter calls`,
+      `${fmtNum(ev.opponent.backed)} of ${fmtNum(ev.opponent.total)} cards backed (pass at ${GATE_THRESHOLDS.opponentBackedMin})`],
+    cloud9: [`Cloud9 self-scout patterns`,
+      `${fmtNum(ev.cloud9.backed)} of ${fmtNum(ev.cloud9.total)} self-scout cards backed (pass at ${GATE_THRESHOLDS.cloud9BackedMin})`],
+    heat: [`Stored cast points`,
+      `Cloud9 n = ${fmtNum(ev.cloud9Points)}, ${opponentName} n = ${fmtNum(ev.opponentPoints)} (pass at ${GATE_THRESHOLDS.heatPointsMin} each)`],
+  };
+  $("#readiness-gate").innerHTML =
+    `<div class="gate-overall gate-overall--${ev.gate.overall}">
+       <span class="gate-overall-label">Evidence gate</span>
+       <strong>${GATE_OVERALL_LABEL[ev.gate.overall]}</strong>
+       <span class="muted small">Whole-map sample adequacy for ${esc(state.map)} only. Pass marks are briefing heuristics, not measured precision. No coach validation yet.${["anti-strat", "self-scout", "heatmaps"].some((name) => state.sources[name] !== "real") ? " Partial evidence: a needed aggregate is mock or missing, so this gate is provisional." : ""}</span>
+     </div>`
+    + ev.gate.checks.map((check) => {
+      const [label, detail] = checkText[check.key];
+      const statusLabel = check.status === "blocked" && check.total > 0
+        ? "THIN ONLY" : GATE_STATUS_LABEL[check.status];
+      return `<div class="gate-check gate-check--${check.status}">
+        <span class="gate-status">${statusLabel}</span>
+        <strong>${esc(label)}</strong>
+        <span class="muted small">${esc(detail)}</span>
+      </div>`;
+    }).join("");
+
+  const plan = practicePlan(
+    rankCounterCalls(ev.opponentCards, 3),
+    rankCounterCalls(ev.cloud9Cards, 3),
+  );
+  $("#practice-plan").innerHTML = plan.length
+    ? plan.map((item, i) => {
+      const call = item.call;
+      const tendency = cleanTendency(call.card.tendency);
+      return `<li class="practice-item practice-item--${item.kind}">
+        <span class="practice-step">${i + 1}</span>
+        <div>
+          <p class="practice-head"><span class="practice-kind">${item.kind === "prepare" ? "PREPARE" : "FIX C9"}</span>
+            <strong>${esc(tendency)}</strong>${call.thin ? ` <span class="thin-badge">THIN SAMPLE</span>` : ""}</p>
+          <p class="counter-evidence">n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds · ${pct(call.frequency)}`
+            + ` · nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}</p>
+          <p><span class="resp-label">DRILL</span> ${esc(item.drill)}</p>
+          <p class="muted"><span class="resp-label">CHECK</span> ${esc(item.check)}</p>
+        </div>
+      </li>`;
+    }).join("")
+    : `<li class="empty-card">No practice items for this matchup yet. The gate above names the missing evidence.</li>`;
+
+  const maps = (state.datasets.meta.maps || []).map((m) => m.name);
+  $("#readiness-matrix").innerHTML =
+    `<table class="delta-table matrix-table"><caption>Evidence by map, Cloud9 vs ${esc(opponentName)}</caption>`
+    + `<thead><tr><th scope="col">Map</th><th scope="col">${esc(opponentName)} backed</th>`
+    + `<th scope="col">Cloud9 backed</th><th scope="col">Stored points C9 / opponent</th>`
+    + `<th scope="col">Gate</th></tr></thead><tbody>`
+    + maps.map((mapName) => {
+      const row = matchupEvidence(mapName);
+      const current = mapName === state.map;
+      return `<tr${current ? ` class="matrix-current"` : ""}>
+        <th scope="row"><button type="button" class="btn btn-ghost matrix-map" data-readiness-map="${esc(mapName)}"`
+        + `${current ? ` aria-current="true"` : ""}>${esc(mapName)}</button></th>
+        <td>${fmtNum(row.opponent.backed)} of ${fmtNum(row.opponent.total)}</td>
+        <td>${fmtNum(row.cloud9.backed)} of ${fmtNum(row.cloud9.total)}</td>
+        <td>${fmtNum(row.cloud9Points)} / ${fmtNum(row.opponentPoints)}</td>
+        <td><span class="gate-pill gate-pill--${row.gate.overall}">${GATE_OVERALL_LABEL[row.gate.overall]}</span></td>
+      </tr>`;
+    }).join("")
+    + `</tbody></table>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -902,7 +1037,7 @@ function renderAntiStrat() {
     return `
     <article class="strat-card">
       <div class="strat-card-head">
-        <h3>${esc(c.tendency)}</h3>
+        <h3>${esc(cleanTendency(c.tendency))}</h3>
         <span class="freq-badge">${pct(c.frequency)}</span>
       </div>
       <p class="strat-evidence">${evidence} · ${esc(c.map)}</p>
@@ -922,11 +1057,11 @@ function topInsights() {
     c.team_id === state.teamId && c.map === state.map);
   for (const call of rankCounterCalls(cards, 3)) {
     insights.push({
-      text: call.card.tendency.replace("% of uses)", "% of rounds with this cast)") + ": " + call.card.response,
+      text: cleanTendency(call.card.tendency) + ": " + call.card.response,
       n: call.numerator,
       freq: call.frequency,
       denominator: call.denominator,
-      ci: `Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}`,
+      ci: `nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}${call.thin ? ", thin sample" : ""}`,
     });
   }
   if (!insights.length) {
@@ -934,7 +1069,7 @@ function topInsights() {
     // unranked evidence. No interval is invented for them.
     for (const c of cards.slice(0, 3)) {
       insights.push({
-        text: c.tendency.replace("% of uses)", "% of rounds with this cast)") + ": " + c.response,
+        text: cleanTendency(c.tendency) + ": " + c.response,
         n: c.n, freq: c.frequency, denominator: null, ci: null,
       });
     }
@@ -974,6 +1109,17 @@ function renderScoutCard() {
       `<li><span class="insight-num">${i + 1}</span><span>${esc(ins.text)} `
       + `<em class="evidence">n=${fmtNum(ins.n)}${ins.denominator ? " of " + fmtNum(ins.denominator) : ""}${ins.freq !== null && ins.freq !== undefined ? " · " + pct(ins.freq) : ""}${ins.ci ? " · " + ins.ci : ""}</em></span></li>`).join("");
   }
+  const ev = matchupEvidence(state.map);
+  const topFix = rankCounterCalls(ev.cloud9Cards, 3)[0];
+  $("#scout-gate").textContent =
+    `Evidence gate: ${GATE_OVERALL_LABEL[ev.gate.overall]} on ${state.map} `
+    + `(opponent ${ev.opponent.backed} of ${ev.opponent.total} cards backed, `
+    + `Cloud9 ${ev.cloud9.backed} of ${ev.cloud9.total} self-scout cards backed, `
+    + `stored points Cloud9 n=${ev.cloud9Points}, opponent n=${ev.opponentPoints}).`
+    + (topFix
+      ? ` Top-ranked Cloud9 self-scout pattern: ${cleanTendency(topFix.card.tendency)} `
+        + `(n=${topFix.numerator} of ${topFix.denominator}${topFix.thin ? ", thin sample" : ""}).`
+      : " No ranked Cloud9 self-scout pattern is recorded on this map.");
   $("#scout-title").textContent =
     `SCOUT CARD: vs ${teamName(state.teamId)} · ${state.map}`;
   const m = state.datasets.meta;
@@ -989,6 +1135,7 @@ function renderScoutCard() {
 function renderAll() {
   renderCoverage();
   renderDecisionRoom();
+  renderReadiness();
   renderHeatmap();
   renderOperator();
   renderAntiStrat();

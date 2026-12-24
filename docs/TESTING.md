@@ -236,3 +236,33 @@ all `display: none` and only the scout panel shows; `page.pdf`
 - Contrast on the panel background: primary text 15.44, muted 7.85,
   accent 8.97, thin-sample label 11.02, counter-call label 9.80. All
   above 4.5.
+
+### Evidence Readiness and Practice Order checks (25 Dec 2026)
+
+- Frontend tests **20/20**: the decision room tests plus gate
+  thresholds and verdicts, backed counts with unrankable cards kept in
+  the total, practice order alternating prepare and fix with
+  eligible-round populations and separate counter-execution counting,
+  and a rendered readiness panel with gate, practice items, matrix row
+  headers, and the scout gate line.
+- jsdom smoke test **38/38**: the earlier 34 checks plus the ready gate
+  with backed counts on Ascent, six alternating practice items, the
+  13-map evidence matrix with a not-enough-evidence row, and loading
+  Haven from a matrix button.
+- Pipeline tests **58/58** plus 8 subtests. No aggregate changed: the
+  six shipped JSON files still total 8,019,764 bytes.
+- Junie review-only pass on the feature: 6 findings (2 High, 3 Medium,
+  1 Low), material findings fixed; see
+  `.junie/reviews/readiness-2026-12-25.md`. Junie ran the frontend
+  tests (20 passed) and smoke test (38 passed) itself.
+- Browser checks at desktop 1280px and mobile 390px (headless
+  Chromium): gate reads Ready to brief on Ascent (5 of 5 opponent
+  cards backed, 4 of 4 Cloud9 cards backed, stored points n = 16 and
+  n = 28), six practice items, 13 matrix rows, selecting Pearl from
+  the matrix loads Pearl with a Not enough evidence gate and three
+  fix items, zero console errors, zero horizontal overflow at both
+  widths on Ascent and Pearl. The Pearl check caught a pre-existing
+  overflow from the Operator ownership chart on maps with many rounds;
+  fixed with shrinkable bar columns and a minmax grid column.
+- Print: the scout card PDF is one A4 page, now with the gate verdict
+  and the top-ranked Cloud9 self-scout pattern.

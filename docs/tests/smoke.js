@@ -1,7 +1,7 @@
 /**
  * SIGHTLINE: jsdom end-to-end smoke test (rebuilt 24 Nov 2026).
  * Serves docs/ over a local HTTP server, loads the page in jsdom with
- * real aggregates, and runs 34 assertions mirroring docs/TESTING.md §5.
+ * real aggregates, and runs 38 assertions mirroring docs/TESTING.md §5.
  *
  * Usage: npm install   (once, in docs/tests/: installs jsdom)
  *        node smoke.js [port]   (default port 8901)
@@ -225,21 +225,44 @@ async function main() {
     $$(".sector-highlight", $("#matchup-opp-svg")).length === 1,
     `got ${$$(".sector-highlight", $("#matchup-opp-svg")).length}`);
 
-  // ---- 32: team switch to Cloud9 ----------------------------------------
+  // ---- 32-35: evidence readiness and practice order ---------------------
+  check("32. readiness gate ready on Ascent with backed counts",
+    $("#readiness-gate").textContent.includes("Ready to brief")
+      && $("#readiness-gate").textContent.includes("5 of 5 cards backed"),
+    `got "${$("#readiness-gate").textContent.trim().slice(0, 120)}"`);
+  check("33. practice order alternates prepare and fix C9",
+    $$(".practice-item--prepare").length === 3
+      && $$(".practice-item--fix").length === 3
+      && $("#practice-plan").textContent.includes("FIX C9"),
+    `got ${$$(".practice-item").length} items`);
+  check("34. map evidence matrix lists every map with a gate",
+    $$("[data-readiness-map]").length === META.maps.length
+      && $("#readiness-matrix").textContent.includes("Not enough evidence"),
+    `got ${$$("[data-readiness-map]").length} map buttons`);
+  $("[data-readiness-map='Haven']").click();
+  await sleep(100);
+  check("35. matrix map button loads that map everywhere",
+    $("#filter-map").value === "Haven"
+      && $("#readiness-context").textContent === "Haven",
+    `got map "${$("#filter-map").value}"`);
+  $("[data-readiness-map='Ascent']").click();
+  await sleep(100);
+
+  // ---- 36: team switch to Cloud9 ----------------------------------------
   $("#filter-team").value = "79";
   fire($("#filter-team"), "change");
   await sleep(100);
-  check("32. team switch to Cloud9 updates context chip",
+  check("36. team switch to Cloud9 updates context chip",
     $("#current-context").textContent.includes("Cloud9"),
     `got "${$("#current-context").textContent}"`);
 
-  // ---- 33-34: final ------------------------------------------------------
-  check("33. 0 JS errors after all interactions", jsErrors.length === 0,
+  // ---- 37-38: final ------------------------------------------------------
+  check("37. 0 JS errors after all interactions", jsErrors.length === 0,
     jsErrors.map((e) => String(e && e.message || e)).join(" | "));
-  check(`34. coverage: ${fmt(META.events_processed)} events`, $("#cov-events").textContent.trim() === fmt(META.events_processed),
+  check(`38. coverage: ${fmt(META.events_processed)} events`, $("#cov-events").textContent.trim() === fmt(META.events_processed),
     `got "${$("#cov-events").textContent.trim()}"`);
 
-  console.log(`\nResult: ${passed}/34 passed, ${failed} failed`);
+  console.log(`\nResult: ${passed}/38 passed, ${failed} failed`);
   window.close();
   server.close();
   process.exit(failed ? 1 : 0);
