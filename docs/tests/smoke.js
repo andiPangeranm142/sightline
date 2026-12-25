@@ -120,7 +120,7 @@ async function main() {
     `got "${$("#cov-games").textContent.trim()}"`);
   check(`6. coverage: ${fmt(META.rounds_count)} rounds`, $("#cov-rounds").textContent.trim() === fmt(META.rounds_count),
     `got "${$("#cov-rounds").textContent.trim()}"`);
-  check("7. badge DATA: LIVE", $("#data-source-badge").textContent.includes("DATA: LIVE"),
+  check("7. badge dates the GRID aggregates, no live claim", $("#data-source-badge").textContent.includes("GRID AGGREGATES - generated 6 Dec 2026"),
     `got "${$("#data-source-badge").textContent.trim()}"`);
 
   // ---- 8-11: filters ----------------------------------------------------

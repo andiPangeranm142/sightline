@@ -55,7 +55,7 @@ time, so the test stays valid when the aggregates are regenerated. Covered
 (last verified 6 Dec 2026, 857-series aggregates):
 - App loads with 0 JS errors; error state hidden; main visible
 - Coverage header from real meta: 857 series / 2,168 games / 43,032 rounds
-- Badge: `DATA: LIVE: GRID aggregates`
+- Badge: `DATA: GRID AGGREGATES - generated 6 Dec 2026, not a live feed`
 - Team filter: 160 teams, default Sentinels (id `1079`); map filter:
   13 maps, default Ascent
 - Heatmap renders (20 blobs/cells for Sentinels/Ascent); evidence line
@@ -107,7 +107,7 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
   zero console/page errors). Re-run 24 Nov 2026 after the aggregate
   regeneration + binning fix: **14/14 again**.
 - **GitHub Pages live**: Pages build `built`; the live URL serves the app
-  with real data (DATA: LIVE badge, hero stats 857/2,168/43,032/3,494,416).
+  with real data (dated aggregates badge, hero stats 857/2,168/43,032/3,494,416).
 
 ## Test results: 6 Dec 2026 (~17:00 WIB, frontend worker: Phase 2 items 6 + 7)
 

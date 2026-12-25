@@ -24,7 +24,7 @@ Validation: 960 heatmap points fell outside map bounds before clamping (all clam
 
 FRONTEND: STATIC, NO BACKEND
 
-The app is static HTML, CSS and vanilla JavaScript, with no build step, no framework and no CDN dependencies, served from GitHub Pages. It loads only the six small aggregate JSON files, with automatic per-file fallback to mock data if a real file is missing; a header badge shows DATA: LIVE when real GRID aggregates are loaded. Maps are original schematic SVG drawings, not Riot assets. All user-facing text is English.
+The app is static HTML, CSS and vanilla JavaScript, with no build step, no framework and no CDN dependencies, served from GitHub Pages. It loads only the six small aggregate JSON files, with automatic per-file fallback to mock data if a real file is missing; a header badge dates the shipped GRID aggregates (generated 6 Dec 2026) and states they are not a live feed. Maps are original schematic SVG drawings, not Riot assets. All user-facing text is English.
 
 ACCESSIBILITY
 

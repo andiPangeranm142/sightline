@@ -173,7 +173,7 @@ produces the landing-zone estimates (Section 5.5).
 no CDN dependencies), served from GitHub Pages. It loads only the six small
 aggregate JSON files, with automatic per-file fallback to mock data
 (`docs/data/mock/*.json`) if a real file is missing. The header badge shows
-`DATA: LIVE - GRID aggregates` when real data is loaded. Maps are original
+`DATA: GRID AGGREGATES - generated 6 Dec 2026, not a live feed` when real data is loaded (the date comes from `meta.json` `generated_at`). Maps are original
 schematic SVG drawings (zone-based), not Riot assets. All user-facing text
 is English.
 
@@ -504,7 +504,7 @@ bug: the data genuinely has nothing there.
 
 - **jsdom end-to-end smoke test: 30/30 assertions passed** (6 Dec 2026,
   re-run against the regenerated aggregates): app loads with 0 JS errors,
-  real coverage header (857 / 2,168 / 43,032), LIVE badge, team/map
+  real coverage header (857 / 2,168 / 43,032), dated aggregates badge, team/map
   filters (160 teams, 13 maps), heatmap render with evidence line
   (24 blobs, n = 28 cast points for Sentinels/Ascent), Operator profiler
   KPIs + observed-ownership bars, 5 anti-strat cards for Sentinels/Ascent,
@@ -524,7 +524,7 @@ bug: the data genuinely has nothing there.
   against the regenerated aggregates.
 - **Playwright visual verification: 14/14 checks passed** (6 Dec 2026,
   re-run against the regenerated aggregates):
-  hero wordmark + live stats (857 / 2,168 / 43,032 / 3,494,416), LIVE
+  hero wordmark + coverage stats (857 / 2,168 / 43,032 / 3,494,416), dated aggregates
   badge, zero horizontal overflow at desktop 1280px and mobile 390px,
   ESTIMATE labels visible, no non-English UI text, 13 maps in filter,
   all 13 maps render (label + zones), Bind teleporter link, Summit's

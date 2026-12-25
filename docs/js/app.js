@@ -174,7 +174,14 @@ function renderSourceBadge() {
     badge.textContent = "DATA: MOCK (pipeline aggregates not available yet)";
     badge.classList.add("badge--mock");
   } else {
-    badge.textContent = "DATA: LIVE - GRID aggregates";
+    const generated = state.datasets.meta && state.datasets.meta.generated_at;
+    const day = generated ? new Date(generated) : null;
+    const stamp = day && !Number.isNaN(day.getTime())
+      ? day.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+      : null;
+    badge.textContent = stamp
+      ? `DATA: GRID AGGREGATES - generated ${stamp}, not a live feed`
+      : "DATA: GRID AGGREGATES - shipped snapshot, not a live feed";
     badge.classList.add("badge--live");
   }
 }
@@ -742,7 +749,7 @@ function renderDecisionRoom() {
       ${call.thin ? `<span class="thin-badge">THIN SAMPLE</span>` : ""}
       <p class="counter-evidence">n = ${fmtNum(call.numerator)} of ${fmtNum(call.denominator)} rounds · ${pct(call.frequency)}`
       + ` · nominal Wilson 95% CI ${pct(call.ciLow)} to ${pct(call.ciHigh)}</p>
-      <p class="strat-response"><span class="resp-label">COUNTER CALL</span> ${esc(c.response)}</p>
+      <p class="strat-response"><span class="resp-label">COUNTER CALL</span> ${esc(counterCallText(c))}</p>
       <div class="counter-actions">${sectorBtn}
         <button type="button" class="btn btn-ghost" data-evidence-toggle="${drawerId}" aria-expanded="false" aria-controls="${drawerId}" aria-label="Evidence for call ${i + 1}">Evidence</button>
       </div>
@@ -1041,7 +1048,7 @@ function renderAntiStrat() {
         <span class="freq-badge">${pct(c.frequency)}</span>
       </div>
       <p class="strat-evidence">${evidence} · ${esc(c.map)}</p>
-      <p class="strat-response"><span class="resp-label">${state.selfScout ? "VARIATION TIP" : "RESPONSE"}</span> ${esc(c.response)}</p>
+      <p class="strat-response"><span class="resp-label">${state.selfScout ? "VARIATION TIP" : "RESPONSE"}</span> ${esc(counterCallText(c))}</p>
     </article>`;
   }).join("");
 }
@@ -1057,7 +1064,7 @@ function topInsights() {
     c.team_id === state.teamId && c.map === state.map);
   for (const call of rankCounterCalls(cards, 3)) {
     insights.push({
-      text: cleanTendency(call.card.tendency) + ": " + call.card.response,
+      text: cleanTendency(call.card.tendency) + ": " + counterCallText(call.card),
       n: call.numerator,
       freq: call.frequency,
       denominator: call.denominator,
@@ -1069,7 +1076,7 @@ function topInsights() {
     // unranked evidence. No interval is invented for them.
     for (const c of cards.slice(0, 3)) {
       insights.push({
-        text: cleanTendency(c.tendency) + ": " + c.response,
+        text: cleanTendency(c.tendency) + ": " + counterCallText(c),
         n: c.n, freq: c.frequency, denominator: null, ci: null,
       });
     }

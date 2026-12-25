@@ -203,6 +203,31 @@ function evidenceGate(input) {
 }
 
 /**
+ * Counter text naming the exact pattern it answers. The shipped
+ * response is a rule template shared by many cards, so on its own two
+ * different calls can read identically. Prefixing the agent, ability,
+ * side, or sector from the card itself keeps each call specific to the
+ * tendency and counts shown beside it, without inventing a new tactic.
+ */
+function counterCallText(card) {
+  const tendency = String((card && card.tendency) || "");
+  const response = String((card && card.response) || "").trim();
+  const sector = sectorFromTendency(tendency);
+  let subject = null;
+  if (sector) {
+    const m = /^(.+?) casts concentrated in sector/.exec(tendency);
+    subject = m ? `${m[1]} casts from sector ${sector}` : `casts from sector ${sector}`;
+  } else if (/^Operator in\b/.test(tendency)) {
+    subject = "the Operator pattern in this headline";
+  } else {
+    const m = /^(.+?) uses (.+?) in \d+% of (attack |defense )?rounds/.exec(tendency);
+    if (m) subject = `${m[1]} ${m[2]}${m[3] ? ` on ${m[3].trim()} rounds` : ""}`;
+  }
+  if (!subject) return response;
+  return `Against ${subject}: ${response.charAt(0).toLowerCase()}${response.slice(1)}`;
+}
+
+/**
  * Ordered practice session from the two ranked lists: prepare for the
  * opponent pattern, then fix the Cloud9 pattern an opponent can read,
  * alternating so one session covers both sides of the matchup. Each
@@ -267,5 +292,6 @@ if (typeof module !== "undefined" && module.exports) {
     wilsonInterval, sectorOf, sectorFromTendency, rankCounterCalls,
     sectorDeltas, topOperatorHolder, COUNTER_CALL_SAMPLE_FLOOR,
     cardFamily, backedCount, evidenceGate, GATE_THRESHOLDS, practicePlan,
+    counterCallText,
   };
 }

@@ -509,6 +509,18 @@ test("ranking fills slots, keeps thin last, and empty samples give no delta", ()
   assert.equal(wilsonInterval(5, 10, NaN), null);
 });
 
+test("counter text names the exact pattern, so shared templates differ", () => {
+  const { counterCallText } = require("../js/decision.js");
+  const generic = "Vary tempo and routes; don't repeat the same pattern two rounds in a row.";
+  const a = counterCallText({ tendency: "Omen uses Shrouded Step in 71% of attack rounds", response: generic });
+  const b = counterCallText({ tendency: "Jett uses Updraft in 72% of attack rounds", response: generic });
+  assert.match(a, /^Against Omen Shrouded Step on attack rounds: vary tempo/);
+  assert.match(b, /^Against Jett Updraft on attack rounds: vary tempo/);
+  assert.notEqual(a, b);
+  assert.match(counterCallText({ tendency: "Razorvine casts concentrated in sector B2 (44% of uses)", response: "Expect the cast." }), /^Against Razorvine casts from sector B2: expect/);
+  assert.equal(counterCallText({ tendency: "Unknown", response: generic }), generic);
+});
+
 test("evidence gate judges sample adequacy with stated thresholds", () => {
   const { evidenceGate, backedCount } = require("../js/decision.js");
   const ready = evidenceGate({ opponentBacked: 5, opponentTotal: 5, cloud9Backed: 4, cloud9Total: 4, opponentPoints: 28, cloud9Points: 16 });
