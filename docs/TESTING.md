@@ -81,7 +81,7 @@ Sentinels/Ascent has no boundary points, so its 33 blobs are unchanged;
 card counts (5/10) and coverage (337/848/17,435/1,421,082) are unchanged.
 The binning fix itself was verified separately on C9 GC/Summit (the
 team/map with the most boundary points, 54): 153 → 146 blobs, all
-centres/cells/labels inside 0–1000, 0 JS errors
+centres/cells/labels inside 0 to 1000, 0 JS errors
 (one-off script, not committed: `/tmp/jsdom-test/check-binning.js`).
 
 ### 5c. Re-run after 6 Dec 2026 regeneration (857 series + review fixes): 30/30 ✅
@@ -135,7 +135,7 @@ data (hero stats 857 / 2,168 / 43,032 / 3,494,416). Pipeline tests
   `<title>Operator setup: defense|attack side</title>`; the legend
   mirrors the shapes ("Defense setups (circle)" / "Attack setups
   (diamond)", diamond swatch via `rotate(45deg)`).
-- **Haven ESTIMATE-label clipping fixed** (pre-existing nit since v1):
+- **Haven ESTIMATE-label clipping fixed** (pre-existing nit):
   on-map ESTIMATE labels are centre-anchored text, so a zone at
   est_x ≈ 936 had its label running past the SVG edge. Label x is now
   clamped to [78, 922] (same clamp for the ability sub-label and the
@@ -266,3 +266,23 @@ all `display: none` and only the scout panel shows; `page.pdf`
   fixed with shrinkable bar columns and a minmax grid column.
 - Print: the scout card PDF is one A4 page, now with the gate verdict
   and the top-ranked Cloud9 self-scout pattern.
+
+### Rangefinder Theatre checks (27 Dec 2026)
+
+- Frontend tests **21/21**, jsdom smoke test **38/38**, pipeline tests
+  **58/58 plus 8 subtests**, all re-run fresh on the shipped code.
+- Live demo capture at desktop 1600px and phone 390px (headless
+  Chromium): hero reticle with the dated badge "DATA: GRID AGGREGATES -
+  generated 6 Dec 2026, not a live feed"; ability specific counter calls
+  Deadlock Gravnet 19 of 19, Omen Shrouded Step 34 of 48 attack rounds,
+  Razorvine sector B2 33 of 108, each with its nominal Wilson interval;
+  Ascent evidence gate Ready to brief with 5 of 5 opponent cards and
+  4 of 4 Cloud9 self-scout cards backed and stored points n = 16 and
+  n = 28 against a pass mark of 15 each; Practice Order alternating
+  prepare and fix with counts, Wilson interval, drill, and countable
+  check; Pearl selected from the 13-map matrix loads the Not enough
+  evidence gate; heatmap landing zones labelled ESTIMATE; Operator
+  profiler and one-page scout card render; the phone hamburger opens
+  the full-screen sighting index, stations 01 to 07. Zero console or
+  page errors and zero horizontal overflow at both widths.
+- Outside operator evidence: maskur ramadhan passed the desktop flow and, on a physical phone, the hamburger sighting index check. That phone check covered the top of the screen and the menu only (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.

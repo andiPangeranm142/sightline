@@ -31,6 +31,8 @@ The application is plain HTML, CSS, and JavaScript. The JSON aggregates it needs
 - Operator profiles with observed ownership, setup positions, kills, and round context.
 - Anti-strat cards with explicit numerators, denominators, and evidence.
 - Cloud9 self-scout mode and a printable one-page scout card that carries the evidence gate verdict and the top-ranked Cloud9 self-scout pattern.
+- Rangefinder Theatre interface: a hero reticle, numbered stations, and a hamburger sighting index on phone and desktop. The topbar badge dates the data on screen: GRID aggregates generated 6 Dec 2026, not a live feed. Counter call plans name the exact ability pattern, for example Deadlock Gravnet, Omen Shrouded Step on attack rounds, and Razorvine casts from sector B2.
+- Outside operator evidence: maskur ramadhan passed the desktop flow and, on a physical phone, the hamburger sighting index check. That phone check covered the top of the screen and the menu only (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
 - The complete static application in `docs/`, including its CSS, JavaScript, map geometry, and derived JSON aggregates.
 - The Python aggregation pipeline in `pipeline/`, plus methodology, validation notes, tooling evidence, and tests.
 
@@ -60,7 +62,7 @@ python3 -m pip install zstandard
 python3 -m unittest discover -s pipeline/tests -v
 ```
 
-See [`docs/TESTING.md`](docs/TESTING.md) for the recorded checks and [`pipeline/VALIDATION.md`](pipeline/VALIDATION.md) for aggregate validation.
+Current recorded checks: frontend tests 21 of 21, jsdom smoke test 38 of 38, and pipeline tests 58 of 58 plus 8 subtests. See [`docs/TESTING.md`](docs/TESTING.md) for the recorded checks and [`pipeline/VALIDATION.md`](pipeline/VALIDATION.md) for aggregate validation.
 
 ## Rebuilding the aggregates
 

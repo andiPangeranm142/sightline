@@ -545,6 +545,19 @@ bug: the data genuinely has nothing there.
   `.junie/reviews/readiness-2026-12-25.md`); browser checks at desktop
   1280px and mobile 390px with zero console errors and zero horizontal
   overflow on Ascent and Pearl; the printed scout card is one A4 page.
+- Rangefinder Theatre checks (27 Dec 2026): frontend tests 21 of 21,
+  jsdom smoke test 38 of 38, pipeline tests 58 of 58 plus 8 subtests,
+  re-run fresh. Browser capture of the live demo at desktop 1600px and
+  phone 390px: hero reticle and dated aggregates badge (generated
+  6 Dec 2026, not a live feed), ability specific counter calls (Gravnet
+  19 of 19, Shrouded Step 34 of 48 attack rounds, Razorvine sector B2
+  33 of 108, nominal Wilson intervals), Ascent gate 5 of 5 and 4 of 4
+  backed with stored points n = 16 and n = 28, Pearl from the 13-map
+  matrix at Not enough evidence, ESTIMATE landing zone legend, Operator
+  profiler, scout card, and the hamburger sighting index opening
+  stations 01 to 07, with zero console or page errors and zero
+  horizontal overflow at both widths.
+- Outside operator evidence: maskur ramadhan passed the desktop flow and, on a physical phone, the hamburger sighting index check. That phone check covered the top of the screen and the menu only (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
 - `node --check` on all JS files, `python3 -m json.tool` on all 12 JSON
   files (6 real + 6 mock), HTTP 200 smoke test on every asset.
 
