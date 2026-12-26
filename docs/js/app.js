@@ -474,6 +474,7 @@ function renderHeatmap() {
   // dashed line, and a <title> tooltip carries the ability + ESTIMATE
   // confidence on hover.
   $("#legend-lz").hidden = !state.showLanding;
+  $("#landing-zone-note").hidden = !state.showLanding;
   if (state.showLanding) {
     const MAX_LABELS = 4;
     const HALF_W = 88, TOP = 22, BOTTOM = 20; // label box around est point

@@ -169,6 +169,8 @@ test("empty-cast overlay stays hidden while landing zones are visible", () => {
   // With landing zones off and still zero cast points, the overlay returns.
   vm.runInContext("state.showLanding = false; renderHeatmap();", context);
   assert.equal(document.querySelector("#heatmap-empty").hidden, false);
+  assert.equal(document.querySelector("#legend-lz").hidden, true);
+  assert.equal(document.querySelector("#landing-zone-note").hidden, true);
   const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
   assert.match(html, /Landing-zone estimates follow team and map only\. They are not filtered by player, agent, ability, side, or round time\./);
 });
@@ -514,9 +516,12 @@ test("counter text names the exact pattern, so shared templates differ", () => {
   const generic = "Vary tempo and routes; don't repeat the same pattern two rounds in a row.";
   const a = counterCallText({ tendency: "Omen uses Shrouded Step in 71% of attack rounds", response: generic });
   const b = counterCallText({ tendency: "Jett uses Updraft in 72% of attack rounds", response: generic });
-  assert.match(a, /^Against Omen Shrouded Step on attack rounds: vary tempo/);
-  assert.match(b, /^Against Jett Updraft on attack rounds: vary tempo/);
+  assert.match(a, /^Against Omen Shrouded Step on attack rounds: clear close off-angles/);
+  assert.match(b, /^Against Jett Updraft on attack rounds: clear close off-angles/);
+  const c = counterCallText({ tendency: "Deadlock uses Gravnet in 100% of rounds", response: generic });
+  assert.match(c, /^Against Deadlock Gravnet: call Gravnet before first contact/);
   assert.notEqual(a, b);
+  assert.notEqual(a.replace(/^Against [^:]+: /, ""), c.replace(/^Against [^:]+: /, ""));
   assert.match(counterCallText({ tendency: "Razorvine casts concentrated in sector B2 (44% of uses)", response: "Expect the cast." }), /^Against Razorvine casts from sector B2: expect/);
   assert.equal(counterCallText({ tendency: "Unknown", response: generic }), generic);
 });
@@ -550,7 +555,7 @@ test("practice plan alternates prepare and fix with countable checks", () => {
   ], 3);
   const plan = practicePlan(opp, c9);
   assert.deepEqual(plan.map((i) => i.kind), ["prepare", "fix", "prepare", "fix"]);
-  assert.match(plan[0].drill, /Vary tempo/);
+  assert.match(plan[0].drill, /clear close off-angles/);
   const fixSector = plan.find((i) => i.kind === "fix" && i.family === "sector");
   assert.match(fixSector.drill, /second sector/);
   assert.match(fixSector.check, /26 of 59 rounds/);

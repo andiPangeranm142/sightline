@@ -224,6 +224,20 @@ function counterCallText(card) {
     if (m) subject = `${m[1]} ${m[2]}${m[3] ? ` on ${m[3].trim()} rounds` : ""}`;
   }
   if (!subject) return response;
+  if (/^Vary tempo\b/i.test(response)) {
+    const ability = (subject.match(/^\S+ (.+?)(?: on (?:attack|defense) rounds)?$/) || [])[1] || subject;
+    let plan;
+    if (/gravnet|trap|wire|alarm|turret|barrier|wall|smoke|dark cover/i.test(ability)) {
+      plan = `call ${ability} before first contact, keep spacing so one cast cannot catch the whole entry, and hold utility to clear or break it instead of walking in on the same timing`;
+    } else if (/shrouded step|updraft|dash|tailwind|gatecrash|teleport|satchel|blast pack|drift/i.test(ability)) {
+      plan = `clear close off-angles before committing, expect the reposition after ${ability}, and change the entry route so the new angle is not pre-aimed`;
+    } else if (/drone|recon|haunt|prowler|seeker|flash|blind/i.test(ability)) {
+      plan = `bait or break ${ability} before the execute, then move while that information is stale instead of entering on the first timing`;
+    } else {
+      plan = `assign one player to call ${ability} timing, change the entry timing around it, and do not repeat the same route two rounds in a row`;
+    }
+    return `Against ${subject}: ${plan}.`;
+  }
   return `Against ${subject}: ${response.charAt(0).toLowerCase()}${response.slice(1)}`;
 }
 
@@ -270,7 +284,7 @@ function practiceItem(kind, call) {
   let drill;
   let check;
   if (kind === "prepare") {
-    drill = card.response;
+    drill = counterCallText(card);
     check = `Count ${population} where ${subject} appeared, and compare with ${counts} here. `
       + "Separately count those rounds where the counter was set before contact; "
       + "the shipped data does not measure counter execution.";
