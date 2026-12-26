@@ -457,7 +457,7 @@ function renderHeatmap() {
         const t = b.n / maxN;
         const alpha = 0.15 + t * 0.55;
         const delay = Math.min(i * 14, 500);
-        markup += `<rect x="${b.cx - CELL / 2}" y="${b.cy - CELL / 2}" width="${CELL}" height="${CELL}" fill="#35c4ff" fill-opacity="${alpha.toFixed(2)}" class="heat-cell" style="animation-delay:${delay}ms" />`;
+        markup += `<rect x="${b.cx - CELL / 2}" y="${b.cy - CELL / 2}" width="${CELL}" height="${CELL}" fill="#ff7a5c" fill-opacity="${alpha.toFixed(2)}" class="heat-cell" style="animation-delay:${delay}ms" />`;
         markup += `<text x="${b.cx}" y="${b.cy + 5}" class="heat-count" text-anchor="middle" style="animation-delay:${delay}ms">${b.n}</text>`;
       });
     }

@@ -459,19 +459,19 @@ function renderMapBase(mapName, uid) {
   uid = uid || "hm";
   let s = `<defs>`
     + `<pattern id="${uid}-grid" width="50" height="50" patternUnits="userSpaceOnUse">`
-    + `<path d="M50 0H0V50" fill="none" stroke="rgba(120,170,255,0.055)" stroke-width="1" /></pattern>`
+    + `<path d="M50 0H0V50" fill="none" stroke="rgba(243,237,226,0.05)" stroke-width="1" /></pattern>`
     + `<radialGradient id="${uid}-heat-low">`
-    + `<stop offset="0%" stop-color="#8fe6ff" stop-opacity="0.95" />`
-    + `<stop offset="45%" stop-color="#35c4ff" stop-opacity="0.55" />`
-    + `<stop offset="100%" stop-color="#35c4ff" stop-opacity="0" /></radialGradient>`
+    + `<stop offset="0%" stop-color="#ffe3d3" stop-opacity="0.95" />`
+    + `<stop offset="45%" stop-color="#ff9d7a" stop-opacity="0.55" />`
+    + `<stop offset="100%" stop-color="#ff9d7a" stop-opacity="0" /></radialGradient>`
     + `<radialGradient id="${uid}-heat-mid">`
     + `<stop offset="0%" stop-color="#ffc46b" stop-opacity="0.95" />`
     + `<stop offset="45%" stop-color="#ff9f2e" stop-opacity="0.55" />`
     + `<stop offset="100%" stop-color="#ff9f2e" stop-opacity="0" /></radialGradient>`
     + `<radialGradient id="${uid}-heat-high">`
-    + `<stop offset="0%" stop-color="#ff9d8a" stop-opacity="0.95" />`
-    + `<stop offset="45%" stop-color="#ff4d4d" stop-opacity="0.55" />`
-    + `<stop offset="100%" stop-color="#ff4d4d" stop-opacity="0" /></radialGradient>`
+    + `<stop offset="0%" stop-color="#ff8a6b" stop-opacity="0.95" />`
+    + `<stop offset="45%" stop-color="#ff3b1f" stop-opacity="0.55" />`
+    + `<stop offset="100%" stop-color="#ff3b1f" stop-opacity="0" /></radialGradient>`
     + `</defs>`;
   // faint blueprint grid under everything
   s += `<rect width="1000" height="1000" fill="url(#${uid}-grid)" />`;

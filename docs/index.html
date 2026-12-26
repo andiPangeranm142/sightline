@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SIGHTLINE: C9 VALORANT Tactical Scouting Console</title>
 <meta name="description" content="VALORANT scouting console: opponent utility heatmaps, Operator sniper profiles, and data-driven anti-strat plans from GRID data, every insight with its sample size.">
-<meta name="theme-color" content="#05070e">
+<meta name="theme-color" content="#0a0908">
 <!-- Original crosshair mark as an inline SVG data-URI favicon. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230090d5'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='white'/%3E%3Cpath d='M32 6v12M32 46v12M6 32h12M46 32h12' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c92f16'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='white'/%3E%3Cpath d='M32 6v12M32 46v12M6 32h12M46 32h12' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <noscript><style>#loading-state { display: none; }</style></noscript>
 </head>
@@ -32,9 +32,30 @@
     </div>
     <div class="topbar-right">
       <span id="data-source-badge" class="badge">DATA: ...</span>
+      <button id="btn-menu" class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Open sighting index">
+        <span class="menu-btn-lines" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="menu-btn-word">Index</span>
+      </button>
     </div>
   </div>
 </header>
+
+<!-- Sighting index: numbered stations, one tap to any room. -->
+<nav id="site-menu" class="site-menu" aria-label="Sighting index" hidden>
+  <div class="site-menu-inner">
+    <p class="menu-kicker">Sighting index</p>
+    <ol class="menu-list">
+      <li><a href="#filters"><span>01</span>Scouting Filters</a></li>
+      <li><a href="#decision"><span>02</span>Coach Decision Room</a></li>
+      <li><a href="#readiness"><span>03</span>Evidence Readiness and Practice Order</a></li>
+      <li><a href="#heatmap"><span>04</span>Utility Heatmaps</a></li>
+      <li><a href="#operator"><span>05</span>Operator Profiler</a></li>
+      <li><a href="#strat"><span>06</span>Anti-Strat</a></li>
+      <li><a href="#scout"><span>07</span>Scout Card</a></li>
+    </ol>
+    <p class="menu-foot">Every insight shows its sample size. Landing zones are estimates.</p>
+  </div>
+</nav>
 
 <!-- ============ STATUS ANNOUNCEMENTS (screen readers) ============ -->
 <!-- Polite region: loading / loaded status. Assertive region: errors. -->
@@ -72,6 +93,8 @@
       <path d="M150 4v34M150 262v34M4 150h34M262 150h34" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
       <path d="M52 52l18 18M230 52l-18 18M52 248l18-18M230 248l-18-18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
+    <p class="hero-edge hero-edge--tl">C9 VALORANT</p>
+    <p class="hero-edge hero-edge--tr">GRID aggregates</p>
     <p class="hero-wordmark">SIGHTLINE</p>
     <p class="hero-tagline">Matchup heatmaps, counter calls, an evidence gate, a practice order, Operator profiles, and anti-strat plans from GRID pro match data. Every insight shows its sample size.</p>
     <div class="hero-stats">
@@ -80,11 +103,15 @@
       <div class="hero-stat"><strong id="cov-rounds">…</strong><span>rounds</span></div>
       <div class="hero-stat"><strong id="cov-events">…</strong><span>events</span></div>
     </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#decision">Open the decision room</a>
+      <a class="btn btn-ghost" href="#scout">Go to the scout card</a>
+    </div>
     <p class="hero-meta"><span id="meta-generated"></span></p>
   </section>
 
   <!-- ===== Filter panel ===== -->
-  <section class="panel filter-panel panel--filters" aria-label="Scouting filters">
+  <section id="filters" class="panel filter-panel panel--filters" aria-label="Scouting filters">
     <div class="panel-head">
       <h2>Scouting Filters</h2>
       <span id="current-context" class="context-chip"></span>
@@ -143,7 +170,7 @@
   </section>
 
   <!-- ===== Coach Decision Room ===== -->
-  <section class="panel panel--decision" aria-label="Coach decision room">
+  <section id="decision" class="panel panel--decision" aria-label="Coach decision room">
     <div class="panel-head">
       <h2 id="decision-title">Coach Decision Room</h2>
       <span id="decision-context" class="context-chip"></span>
@@ -179,7 +206,7 @@
   </section>
 
   <!-- ===== Evidence Readiness and Practice Order ===== -->
-  <section class="panel panel--readiness" aria-label="Evidence readiness and practice order">
+  <section id="readiness" class="panel panel--readiness" aria-label="Evidence readiness and practice order">
     <div class="panel-head">
       <h2 id="readiness-title">Evidence Readiness and Practice Order</h2>
       <span id="readiness-context" class="context-chip"></span>
@@ -200,7 +227,7 @@
   </section>
 
   <!-- ===== Heatmap ===== -->
-  <section class="panel panel--heatmap" aria-label="Utility heatmaps">
+  <section id="heatmap" class="panel panel--heatmap" aria-label="Utility heatmaps">
     <div class="panel-head">
       <h2>Utility Heatmaps: Cast Points</h2>
     </div>
@@ -233,7 +260,7 @@
   </section>
 
   <!-- ===== Operator Profiler ===== -->
-  <section class="panel panel--operator" aria-label="Operator profiler">
+  <section id="operator" class="panel panel--operator" aria-label="Operator profiler">
     <div class="panel-head">
       <h2>Operator Profiler: Sniper Fingerprint</h2>
       <label class="field field-inline">Player
@@ -265,7 +292,7 @@
   </section>
 
   <!-- ===== Anti-Strat / Self-Scout ===== -->
-  <section class="panel panel--strat" aria-label="Anti-strat cards">
+  <section id="strat" class="panel panel--strat" aria-label="Anti-strat cards">
     <div class="panel-head">
       <h2 id="anti-strat-title">Anti-Strat</h2>
     </div>
@@ -274,7 +301,7 @@
   </section>
 
   <!-- ===== Scout Card ===== -->
-  <section class="panel panel--scout" aria-label="Scout card">
+  <section id="scout" class="panel panel--scout" aria-label="Scout card">
     <div class="panel-head">
       <h2>Scout Card: 1-Page Export</h2>
       <button id="btn-print" class="btn btn-primary" type="button">Print / Save PDF</button>
@@ -303,5 +330,48 @@
 <script src="js/decision.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script>
+(function () {
+  var btn = document.getElementById("btn-menu");
+  var menu = document.getElementById("site-menu");
+  if (btn && menu) {
+    var close = function (refocus) {
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", "Open sighting index");
+      document.body.classList.remove("menu-open");
+      if (refocus) btn.focus();
+    };
+    btn.addEventListener("click", function () {
+      if (menu.hidden) {
+        menu.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        btn.setAttribute("aria-label", "Close sighting index");
+        document.body.classList.add("menu-open");
+        var first = menu.querySelector("a");
+        if (first) first.focus();
+      } else { close(false); }
+    });
+    menu.addEventListener("click", function (e) {
+      if (e.target.closest("a")) close(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !menu.hidden) close(true);
+    });
+  }
+  var reduce = !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && "IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add("inview"); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.08 });
+    document.querySelectorAll(".panel, .hero").forEach(function (el) {
+      el.classList.add("will-reveal");
+      io.observe(el);
+    });
+  }
+})();
+</script>
 </body>
 </html>
