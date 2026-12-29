@@ -269,7 +269,7 @@ all `display: none` and only the scout panel shows; `page.pdf`
 
 ### Rangefinder Theatre checks (27 Dec 2026)
 
-- Frontend tests **21/21**, jsdom smoke test **38/38**, pipeline tests
+- Frontend tests **22/22**, jsdom smoke test **38/38**, pipeline tests
   **58/58 plus 8 subtests**, all re-run fresh on the shipped code.
 - Live demo capture at desktop 1600px and phone 390px (headless
   Chromium): hero reticle with the dated badge "DATA: GRID AGGREGATES -

@@ -184,20 +184,33 @@ const GATE_THRESHOLDS = {
 };
 
 function evidenceGate(input) {
+  input = input || {};
   const gate = GATE_THRESHOLDS;
+  const validCount = (value) => Number.isSafeInteger(value) && value >= 0;
+  const count = (value) => validCount(value) && value !== 0 ? value : 0;
+  // An inconsistent pair cannot establish how many cards are backed.
+  const cardCounts = (backed, total) => {
+    const valid = validCount(backed) && validCount(total) && backed <= total;
+    return { valid, backed: valid ? count(backed) : 0, total: count(total) };
+  };
+  const opponent = cardCounts(input.opponentBacked, input.opponentTotal);
+  const cloud9 = cardCounts(input.cloud9Backed, input.cloud9Total);
+  const pointsValid = validCount(input.opponentPoints) && validCount(input.cloud9Points);
+  const opponentPoints = count(input.opponentPoints);
+  const cloud9Points = count(input.cloud9Points);
+  const heat = Math.min(opponentPoints, cloud9Points);
   const status = (value, passMin) =>
     value >= passMin ? "pass" : value >= 1 ? "caution" : "blocked";
   const checks = [
-    { key: "opponent", status: status(input.opponentBacked, gate.opponentBackedMin),
-      value: input.opponentBacked, total: input.opponentTotal, passMin: gate.opponentBackedMin },
-    { key: "cloud9", status: status(input.cloud9Backed, gate.cloud9BackedMin),
-      value: input.cloud9Backed, total: input.cloud9Total, passMin: gate.cloud9BackedMin },
-    { key: "heat", status: status(Math.min(input.opponentPoints, input.cloud9Points), gate.heatPointsMin),
-      value: Math.min(input.opponentPoints, input.cloud9Points),
-      opponentPoints: input.opponentPoints, cloud9Points: input.cloud9Points,
+    { key: "opponent", status: status(opponent.backed, gate.opponentBackedMin),
+      value: opponent.backed, total: opponent.total, passMin: gate.opponentBackedMin },
+    { key: "cloud9", status: status(cloud9.backed, gate.cloud9BackedMin),
+      value: cloud9.backed, total: cloud9.total, passMin: gate.cloud9BackedMin },
+    { key: "heat", status: status(heat, gate.heatPointsMin),
+      value: heat, opponentPoints, cloud9Points,
       passMin: gate.heatPointsMin },
   ];
-  const overall = input.opponentBacked === 0 ? "not-enough"
+  const overall = !opponent.valid || !cloud9.valid || !pointsValid || opponent.backed === 0 ? "not-enough"
     : checks.every((c) => c.status === "pass") ? "ready" : "caution";
   return { checks, overall };
 }

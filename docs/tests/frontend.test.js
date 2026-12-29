@@ -531,6 +531,15 @@ test("evidence gate judges sample adequacy with stated thresholds", () => {
   const ready = evidenceGate({ opponentBacked: 5, opponentTotal: 5, cloud9Backed: 4, cloud9Total: 4, opponentPoints: 28, cloud9Points: 16 });
   assert.equal(ready.overall, "ready");
   assert.deepEqual(ready.checks.map((c) => c.status), ["pass", "pass", "pass"]);
+  assert.deepEqual(ready.checks.map((c) => c.value), [5, 4, 16]);
+  const atThreshold = evidenceGate({ opponentBacked: 3, opponentTotal: 3, cloud9Backed: 2, cloud9Total: 2, opponentPoints: 15, cloud9Points: 15 });
+  assert.equal(atThreshold.overall, "ready");
+  const belowThreshold = evidenceGate({ opponentBacked: 2, opponentTotal: 2, cloud9Backed: 1, cloud9Total: 1, opponentPoints: 14, cloud9Points: 14 });
+  assert.equal(belowThreshold.overall, "caution");
+  assert.deepEqual(belowThreshold.checks.map((c) => c.status), ["caution", "caution", "caution"]);
+  const noCloud9OrPoints = evidenceGate({ opponentBacked: 1, opponentTotal: 1, cloud9Backed: 0, cloud9Total: 0, opponentPoints: 0, cloud9Points: 0 });
+  assert.equal(noCloud9OrPoints.overall, "caution");
+  assert.deepEqual(noCloud9OrPoints.checks.map((c) => c.status), ["caution", "blocked", "blocked"]);
   const caution = evidenceGate({ opponentBacked: 5, opponentTotal: 5, cloud9Backed: 1, cloud9Total: 1, opponentPoints: 39, cloud9Points: 1 });
   assert.equal(caution.overall, "caution");
   assert.deepEqual(caution.checks.map((c) => c.status), ["pass", "caution", "caution"]);
@@ -541,6 +550,56 @@ test("evidence gate judges sample adequacy with stated thresholds", () => {
     { numerator: 10, denominator: 20 }, { numerator: 5, denominator: 5 },
     { numerator: 9, denominator: 4 },
   ]), { total: 3, backed: 1, thin: 1, unrankable: 1 });
+});
+
+test("evidence gate fails closed and normalizes malformed counts", () => {
+  const { evidenceGate } = require("../js/decision.js");
+  const ready = { opponentBacked: 5, opponentTotal: 5, cloud9Backed: 4, cloud9Total: 4, opponentPoints: 28, cloud9Points: 16 };
+  const fields = {
+    opponentBacked: 0, opponentTotal: 0, cloud9Backed: 1, cloud9Total: 1,
+    opponentPoints: 2, cloud9Points: 2,
+  };
+  const assertNormalized = (result) => {
+    assert.equal(result.overall, "not-enough");
+    for (const check of result.checks) {
+      for (const key of ["value", "total", "opponentPoints", "cloud9Points"]) {
+        if (key in check) assert.ok(Number.isSafeInteger(check[key]) && check[key] >= 0, `${check.key}.${key}`);
+      }
+      if ("total" in check) assert.ok(check.value <= check.total);
+    }
+    const heat = result.checks[2];
+    assert.equal(heat.value, Math.min(heat.opponentPoints, heat.cloud9Points));
+  };
+  for (const [field, checkIndex] of Object.entries(fields)) {
+    for (const invalid of [NaN, -1, 1.5, Infinity, "5", Number.MAX_SAFE_INTEGER + 1, undefined]) {
+      const result = evidenceGate({ ...ready, [field]: invalid });
+      assertNormalized(result);
+      assert.equal(result.checks[checkIndex].status, "blocked", `${field}: ${String(invalid)}`);
+      assert.equal(result.checks[checkIndex].value, 0);
+      if (field.endsWith("Total")) assert.equal(result.checks[checkIndex].total, 0);
+      if (field.endsWith("Points")) assert.equal(result.checks[checkIndex][field], 0);
+      for (let i = 0; i < result.checks.length; i++) {
+        if (i !== checkIndex) assert.equal(result.checks[i].status, "pass");
+      }
+    }
+    const missing = { ...ready };
+    delete missing[field];
+    const result = evidenceGate(missing);
+    assertNormalized(result);
+    assert.equal(result.checks[checkIndex].status, "blocked", field);
+  }
+  for (const [backed, total, checkIndex] of [["opponentBacked", "opponentTotal", 0], ["cloud9Backed", "cloud9Total", 1]]) {
+    const result = evidenceGate({ ...ready, [backed]: ready[total] + 1 });
+    assertNormalized(result);
+    assert.equal(result.checks[checkIndex].status, "blocked");
+    assert.equal(result.checks[checkIndex].value, 0);
+    assert.equal(result.checks[checkIndex].total, ready[total]);
+  }
+  for (const input of [undefined, null, {}]) {
+    const result = evidenceGate(input);
+    assertNormalized(result);
+    assert.deepEqual(result.checks.map((c) => c.status), ["blocked", "blocked", "blocked"]);
+  }
 });
 
 test("practice plan alternates prepare and fix with countable checks", () => {

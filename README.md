@@ -62,7 +62,7 @@ python3 -m pip install zstandard
 python3 -m unittest discover -s pipeline/tests -v
 ```
 
-Current recorded checks: frontend tests 21 of 21, jsdom smoke test 38 of 38, and pipeline tests 58 of 58 plus 8 subtests. See [`docs/TESTING.md`](docs/TESTING.md) for the recorded checks and [`pipeline/VALIDATION.md`](pipeline/VALIDATION.md) for aggregate validation.
+Current recorded checks: frontend tests 22 of 22, jsdom smoke test 38 of 38, and pipeline tests 58 of 58 plus 8 subtests. See [`docs/TESTING.md`](docs/TESTING.md) for the recorded checks and [`pipeline/VALIDATION.md`](pipeline/VALIDATION.md) for aggregate validation.
 
 ## Rebuilding the aggregates
 
