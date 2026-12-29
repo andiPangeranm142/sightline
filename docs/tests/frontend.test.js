@@ -59,7 +59,7 @@ test("fatal initialization leaves the main content hidden", async () => {
 
 test("round time buttons expose their state after click and reset", () => {
   const { context, buckets } = setup();
-  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(docs, "index.html"), "utf8"); assert.match(html,/id="start-here"/); assert.match(html,/is sample size/); assert.match(html,/tap <b>Index<\/b>/);
   assert.equal((html.match(/class="bucket-toggle active"[^>]*aria-pressed="true"/g) || []).length, 4);
   vm.runInContext("renderAll = () => {}; wireEvents()", context);
   buckets[0].listeners.click();

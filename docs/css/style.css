@@ -1455,3 +1455,14 @@ body.self-scout-mode .freq-badge { background: var(--bone); color: var(--ink); }
   .scout-insights li { break-inside: avoid; }
   .scout-card-head, .scout-foot, .scout-gate { break-inside: avoid; }
 }
+
+.start-guide{position:relative;z-index:2;margin:2rem 0;padding:1.25rem;border:1px solid color-mix(in srgb,currentColor 35%,transparent);background:color-mix(in srgb,#000 28%,transparent)}
+.start-kicker{text-transform:uppercase;letter-spacing:.16em;font-size:.72rem;font-weight:800}
+.start-guide h2{margin:.25rem 0 1rem;font-size:clamp(1.7rem,4vw,2.6rem)}
+.start-guide ol{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;list-style:none;padding:0;margin:0;counter-reset:start}
+.start-guide li{counter-increment:start;display:flex;flex-direction:column;gap:.55rem;padding-top:.8rem;border-top:3px solid currentColor}
+.start-guide li::before{content:"0" counter(start);font-weight:900;letter-spacing:.12em}
+.start-guide li span{line-height:1.5}.start-guide a{margin-top:auto;font-weight:800;text-underline-offset:.25rem}
+.start-guide a:focus-visible{outline:3px solid currentColor;outline-offset:3px}.start-mobile{margin:1rem 0 0}
+@media(max-width:760px){.start-guide ol{grid-template-columns:1fr}.start-guide li{min-height:0}}
+@media print{.start-guide{display:none!important}}

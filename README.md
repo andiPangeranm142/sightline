@@ -81,3 +81,6 @@ Built on GRID esports data from the hackathon starter set, covering VCT Americas
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+## Start here
+
+Choose **Opponent team** and **Map**, open the **Coach Decision Room**, then check **Evidence Readiness** before using the **Practice Order**. The demo repeats these three steps at the top and explains sample size, intervals, and ESTIMATE in plain English.
