@@ -451,7 +451,7 @@ main {
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
   padding: clamp(1.3rem, 4vw, 2.6rem);
-  scroll-margin-top: 96px;
+  scroll-margin-top: 112px;
 }
 .panel::before {
   content: "";
@@ -1388,7 +1388,7 @@ body.self-scout-mode .freq-badge { background: var(--bone); color: var(--ink); }
   .hero-reticle { right: -120px; width: 320px; opacity: 0.4; }
   .hero-stats { grid-template-columns: repeat(2, 1fr); gap: 1.4rem 1rem; }
   .hero-actions .btn { flex: 1 1 100%; }
-  .panel { padding: 1.2rem 1rem; scroll-margin-top: 176px; }
+  .panel { padding: 1.2rem 1rem; scroll-margin-top: 188px; }
   .filter-grid { grid-template-columns: repeat(2, 1fr); }
   .filter-grid .field:nth-child(1),
   .filter-grid .field:nth-child(2) { grid-column: span 2; }

@@ -1151,3 +1151,6 @@ function renderAll() {
   $("#current-context").textContent =
     `${teamName(state.teamId)} · ${state.map}`;
 }
+
+// Decision Room links jump instantly so the heading lands in view without a long smooth scroll.
+document.querySelectorAll('a[href="#decision"]').forEach((a)=>a.addEventListener("click",(e)=>{e.preventDefault();document.querySelector("#decision")?.scrollIntoView({behavior:"auto",block:"start"});history.replaceState(null,"","#decision");}));

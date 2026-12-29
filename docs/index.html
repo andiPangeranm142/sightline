@@ -186,10 +186,9 @@
       <h2 id="decision-title">Coach Decision Room</h2>
       <span id="decision-context" class="context-chip"></span>
     </div>
-    <p class="panel-note">Counter calls rank by the Wilson 95% lower bound; thin samples are demoted.
-      Heatmaps show the stored reservoir sample on one shared scale and follow the side and
-      round-time filters. Calls and Operator holders cover the map; each call names its round
-      population. Intervals are nominal and unadjusted.</p>
+    <p class="panel-note">Calls are ordered by the cautious end of each range. Calls based on fewer than 15 rounds go last.
+      Both maps use the same colour scale and the side and round-time filters. Each call shows
+      how many rounds it came from. The range is a guide, not a promise.</p>
     <div id="decision-mirror" class="empty-card" hidden></div>
     <div class="matchup-grid">
       <figure class="matchup-side">
@@ -210,7 +209,7 @@
       </figure>
     </div>
     <h3>Largest sector differences</h3>
-    <p class="muted small">Positive means the opponent casts from that sector more often than Cloud9 (5 by 5 grid, A1 to E5).</p>
+    <p class="muted small">A sector is one square of the 5 by 5 map grid, A1 to E5. Positive means the opponent used abilities from that square in a larger share of shown rounds than Cloud9.</p>
     <div id="sector-deltas"></div>
     <h3>Three counter calls, in order</h3>
     <div id="counter-calls" class="counter-grid"></div>
@@ -223,16 +222,16 @@
       <span id="readiness-context" class="context-chip"></span>
     </div>
     <p class="panel-note">The gate checks sample adequacy only, not map strength or win chance.
-      A card is backed when its denominator is at least 15 rounds. Pass marks: 3 backed opponent
+      A card has enough rounds when it is based on at least 15 rounds. Pass marks: 3 backed opponent
       cards, 2 backed Cloud9 self-scout cards, and 15 stored cast points on each side for this map.
       Counts cover the whole map, all sides; the side and round-time filters shape the heatmaps above. Pass marks are briefing heuristics, not measured precision. Cloud9 rows use the Cloud9 roster only, not Cloud9 GC.</p>
     <div id="readiness-gate" class="gate-grid"></div>
     <h3>Practice session, in order</h3>
     <p class="muted small">Prepare for the opponent pattern, then fix the top-ranked Cloud9 self-scout pattern.
-      Each check is a count for the next scrim block, compared with the shipped numerator and denominator.</p>
+      Each check is a count for the next scrim block, compared with the count shown here.</p>
     <ol id="practice-plan" class="practice-list"></ol>
     <h3>Map evidence matrix</h3>
-    <p class="muted small">Backed cards out of total cards, and stored cast points, for every map in this matchup.
+    <p class="muted small">Cards with enough rounds, out of all cards, and shown cast points, for every map in this matchup.
       Select a map to load it everywhere. A weak row means thin evidence, not a weak map.</p>
     <div id="readiness-matrix" class="matrix-wrap"></div>
   </section>
