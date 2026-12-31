@@ -557,7 +557,11 @@ bug: the data genuinely has nothing there.
   profiler, scout card, and the hamburger sighting index opening
   stations 01 to 07, with zero console or page errors and zero
   horizontal overflow at both widths.
-- Outside operator evidence: maskur ramadhan passed the desktop flow and, on a physical phone, the hamburger sighting index check. That phone check covered the top of the screen and the menu only (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
+- Current checks (30 Dec 2026, after the Junie evidence-gate guard):
+  frontend tests 22 of 22, jsdom smoke test 38 of 38, pipeline tests
+  58 of 58 plus 8 subtests. The dated counts above are the historical
+  record for their dates; these are the current counts.
+- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
 - `node --check` on all JS files, `python3 -m json.tool` on all 12 JSON
   files (6 real + 6 mock), HTTP 200 smoke test on every asset.
 
