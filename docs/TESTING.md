@@ -285,4 +285,4 @@ all `display: none` and only the scout panel shows; `page.pdf`
   profiler and one-page scout card render; the phone hamburger opens
   the full-screen sighting index, stations 01 to 07. Zero console or
   page errors and zero horizontal overflow at both widths.
-- Outside operator evidence: maskur ramadhan passed the desktop flow and, on a physical phone, the hamburger sighting index check. That phone check covered the top of the screen and the menu only (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
+- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-panduan-20261230/). It is outside operator evidence, not a coach validation and not an adopter claim.

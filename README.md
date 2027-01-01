@@ -32,7 +32,7 @@ The application is plain HTML, CSS, and JavaScript. The JSON aggregates it needs
 - Anti-strat cards with explicit numerators, denominators, and evidence.
 - Cloud9 self-scout mode and a printable one-page scout card that carries the evidence gate verdict and the top-ranked Cloud9 self-scout pattern.
 - Rangefinder Theatre interface: a hero reticle, numbered stations, and a hamburger sighting index on phone and desktop. The topbar badge dates the data on screen: GRID aggregates generated 6 Dec 2026, not a live feed. Counter call plans name the exact ability pattern, for example Deadlock Gravnet, Omen Shrouded Step on attack rounds, and Razorvine casts from sector B2.
-- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
+- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-panduan-20261230/). It is outside operator evidence, not a coach validation and not an adopter claim.
 - The complete static application in `docs/`, including its CSS, JavaScript, map geometry, and derived JSON aggregates.
 - The Python aggregation pipeline in `pipeline/`, plus methodology, validation notes, tooling evidence, and tests.
 

@@ -561,7 +561,7 @@ bug: the data genuinely has nothing there.
   frontend tests 22 of 22, jsdom smoke test 38 of 38, pipeline tests
   58 of 58 plus 8 subtests. The dated counts above are the historical
   record for their dates; these are the current counts.
-- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
+- Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-panduan-20261230/). It is outside operator evidence, not a coach validation and not an adopter claim.
 - `node --check` on all JS files, `python3 -m json.tool` on all 12 JSON
   files (6 real + 6 mock), HTTP 200 smoke test on every asset.
 

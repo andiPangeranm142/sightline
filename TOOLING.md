@@ -215,4 +215,4 @@ Current honest status: Junie CLI works on built-in models, its reviews are
 complete and acted on, its 30 Dec 2026 evidence-gate guard is shipped, and
 Air indexing is not done. Current recorded checks: frontend tests 22 of 22,
 jsdom smoke test 38 of 38, and pipeline tests 58 of 58 plus 8 subtests.
-Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-mobile/). It is outside operator evidence, not a coach validation and not an adopter claim.
+Outside operator evidence: maskur ramadhan passed the Start here guide on desktop and physical phone, with eight labelled evidence images (https://maskurramadhan.github.io/sealedbureau-evidence-maskur-ramadhan/cloud9-panduan-20261230/). It is outside operator evidence, not a coach validation and not an adopter claim.
